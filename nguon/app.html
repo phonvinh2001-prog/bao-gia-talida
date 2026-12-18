@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Báo giá TALIDA</title>
+<style>
+:root{--red:#c8202b;--ink:#1f2428;--mut:#66707a;--line:#d9dee3;--bg:#f3f5f6;--card:#fff;--warn:#8a5a00;--warnbg:#fff6df;--errbg:#fdebec;--ok:#1d7a46}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;padding-bottom:96px}
+header{background:var(--card);border-bottom:3px solid var(--red);padding:14px 24px;display:flex;align-items:baseline;gap:14px}
+h1{font-size:20px;margin:0}h1 b{color:var(--red)}
+header span{color:var(--mut)}
+main{max-width:1500px;margin:0 auto;padding:18px 24px;display:grid;gap:16px}
+.top{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+@media(max-width:980px){.top{grid-template-columns:1fr}main{padding:12px}}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+h2{font-size:16px;margin:0 0 10px}
+textarea,input,select{font:inherit;color:inherit;border:1px solid #b9c1c8;border-radius:5px;padding:6px 8px;background:#fff;width:100%}
+textarea{min-height:150px;resize:vertical;line-height:1.6}
+:focus-visible{outline:2px solid #2468b2;outline-offset:1px}
+button{font:inherit;border:1px solid #b9c1c8;background:#fff;border-radius:5px;padding:7px 13px;cursor:pointer}
+button:hover{background:#f0f2f4}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button.pri:hover{background:#a81a24}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.hint{color:var(--mut);font-size:13px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.form label{font-size:13px;color:var(--mut)}.form .w{grid-column:1/-1}
+.form input{color:var(--ink);font-size:15px}
+/* Ghim hàng đề mục. Màn hình hẹp: bảng tự cuộn trong khung nên đề mục ghim theo khung. */
+#tb th,#plist th{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:0;box-shadow:inset 0 -1px 0 #b9c1c8}
+html{scroll-padding:44px 0 90px}
+@media(max-width:1390px){.scroll{overflow:auto;max-height:calc(100vh - 150px)}}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th{font-size:12.5px;color:var(--mut);text-align:left;font-weight:600;padding:6px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+td input,td select{padding:5px 6px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.calc{padding-top:14px;white-space:nowrap}
+.iss{font-size:13px;margin-top:5px;padding:4px 8px;border-radius:4px;background:var(--warnbg);color:var(--warn)}
+.iss.err{background:var(--errbg);color:#9c1620}
+.iss button{padding:1px 8px;margin-left:6px;font-size:13px}
+.src{font-size:12.5px;color:var(--mut);margin-top:3px}
+.x{border:0;color:var(--mut);padding:5px 9px}
+#unk:not(:empty){margin-bottom:10px}
+.bar{position:fixed;z-index:10;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -2px 10px #0001;padding:12px 24px;display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.bar div small{display:block;color:var(--mut);font-size:12.5px}
+.bar div b{font-size:18px;font-variant-numeric:tabular-nums}
+.bar .sp{flex:1}
+.bar .pm{position:relative}#pm{position:absolute;right:0;bottom:calc(100% + 8px);background:var(--card);border:1px solid #b9c1c8;border-radius:6px;box-shadow:0 4px 16px #0003;padding:4px;width:270px}
+#pm button{display:block;width:100%;text-align:left;border:0}
+#st{font-size:14px;max-width:380px}
+details summary{cursor:pointer;font-weight:600}
+#plist{max-height:420px;overflow:auto;margin-top:8px}
+#plist input{width:130px;text-align:right}
+.empty{color:var(--mut);padding:18px 4px}
+</style>
+</head>
+<body>
+<header><h1><b>TALIDA</b> · Báo giá tự động</h1><span>Gõ yêu cầu, kiểm tra lại, xuất Excel hoặc PDF</span></header>
+<main>
+<div class="top">
+<section>
+  <h2><label for="req">1. Yêu cầu của khách</label></h2>
+  <textarea id="req" placeholder="Ví dụ: 100 thanh C100 dài 4m, màu vân gỗ, 30 cây xương, 10 ty ren"></textarea>
+  <div class="row"><button class="pri" id="go">Lập bảng</button><button id="new">Báo giá mới</button><button id="sample">Xem ví dụ</button>
+  <span class="hint">Ctrl + Enter để lập bảng. Lập lại sẽ thay các dòng bên dưới.</span></div>
+</section>
+<section>
+  <h2>2. Thông tin báo giá</h2>
+  <div class="form" id="form"></div>
+</section>
+</div>
+<section>
+  <h2>3. Kiểm tra vật tư và đơn giá</h2>
+  <div id="unk"></div>
+  <div class="scroll"><table id="tb"><thead></thead><tbody></tbody></table></div>
+  <div class="row"><button id="add">Thêm sản phẩm</button><button id="addc">Thêm dòng ngoài bảng giá</button><span id="fee"></span></div>
+</section>
+<section>
+  <details><summary>Bảng giá và hệ số m² (sửa khi có giá mới)</summary>
+  <div class="row"><input id="pq" placeholder="Tìm mã hoặc tên" aria-label="Tìm trong bảng giá" style="max-width:280px">
+  <button id="exp">Lưu giá ra tệp</button><button id="imp">Nạp giá từ tệp</button><input type="file" id="impf" accept=".json" hidden>
+  <span class="hint">Giá sửa ở đây được nhớ trên trình duyệt này. Xóa trống để về giá công bố 01/06/2026.</span></div>
+  <div id="plist"></div></details>
+</section>
+</main>
+<div class="bar">
+  <div><small>Chưa VAT</small><b id="t1">0</b></div><div><small>VAT</small><b id="t2">0</b></div><div><small>Tổng thanh toán</small><b id="t3">0</b></div>
+  <div><small>Tổng m²</small><b id="t4">0</b></div>
+  <span class="sp"></span><span id="st" role="status"></span><div class="pm"><button id="pdf" aria-haspopup="true" aria-expanded="false">Xuất PDF ▴</button><div id="pm" hidden>
+    <button data-pdf="all">Báo giá + bảng kê, gộp 1 file</button><button data-pdf="two">Báo giá và bảng kê, tách 2 file</button><button data-pdf="bg">Chỉ báo giá</button><button data-pdf="bk">Chỉ bảng kê</button></div></div>
+  <button class="pri" id="xl">Xuất Excel</button>
+</div>
+<script>
+const PRODUCTS=/*PRODUCTS*/[];
+const RES=/*RES*/{};
+const byId=Object.fromEntries(PRODUCTS.map(p=>[p.id,p]));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null||isNaN(n)?'':n.toLocaleString('vi-VN',{maximumFractionDigits:d,minimumFractionDigits:0});
+
+/* ---------- Lưu trữ ---------- */
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('talida.'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('talida.'+k,JSON.stringify(v))}catch{}};
+let prices=load('prices',{}), factors=load('factors',{});
+const priceOf=p=>prices[p.id]??p.price;
+const factorOf=p=>factors[p.base]??p.f;
+const factorOk=p=>p.f==null||p.ok||factors[p.base]!=null;
+
+/* ---------- Đọc yêu cầu tiếng Việt ---------- */
+// Bỏ dấu nhưng giữ nguyên độ dài chuỗi để cắt lại được chữ gốc.
+const norm=s=>[...Array(s.length).keys()].map(i=>{
+  const c=s[i].toLowerCase(); if(c==='đ')return'd'; if(c==='²')return'2'; if(c==='×')return'x'; if(c==='\u00a0')return' ';
+  return (c.normalize('NFD').replace(/[\u0300-\u036f]/g,'')[0])||' '}).join('');
+const pnum=(s,len)=>{
+  s=s.replace(/[.,]+$/,'');
+  if(!len&&/^[1-9]\d{0,2}([.,]\d{3})+$/.test(s))return +s.replace(/[.,]/g,'');
+  if(s.includes('.')&&s.includes(',')){const d=s.lastIndexOf('.')>s.lastIndexOf(',')?'.':',';return +s.split(d==='.'?',':'.').join('').replace(d,'.')}
+  return +s.replace(',','.');
+};
+const UNIT='(?:m2|met vuong|thanh|cay|tam|cai|chiec|con|bo|md|met dai|m dai)';
+const ACCW='(?:xuong|khung|ty\\b|tan\\b|bass|bat\\b|moc|noi\\b|ron\\b|v goc|kep)';
+const NU=`(?!\\s*(?:${UNIT}|${ACCW}|m\\b))`;
+const baseIs=(...b)=>p=>p.main&&b.includes(p.base);
+// Mỗi mẫu: [biểu thức, hàm trả về danh sách mã phù hợp]
+const MAIN=[
+ [/\b(?:tal\s*-?\s*)?(ls|lb|cp)\s*-?\s*(\d{3,4})\b(?!\s*x)/,m=>PRODUCTS.filter(baseIs('TAL-'+m[1].toUpperCase()+m[2]))],
+ [/\b(?:tran )?(?:lay\s*-?\s*in\s*)?t\s*-?\s*black\b/,()=>PRODUCTS.filter(p=>/^TAL-LB/.test(p.base))],
+ [/\b(?:tran )?lay\s*-?\s*in\b(?:\s*t\s*-?\s*shaped)?/,()=>PRODUCTS.filter(p=>/^TAL-LS/.test(p.base))],
+ [/\b(?:clip\s*-?\s*in|(?:tal-)?cp)\s*(?:(\d{3})\s*x\s*(\d{3,4}))?/,m=>{
+   if(!m[1]||(m[1]==='600'&&m[2]==='600'))return PRODUCTS.filter(p=>/^TAL-CP\d+$/.test(p.base));
+   const [a,b]=[+m[1],+m[2]].sort((x,y)=>x-y);return PRODUCTS.filter(baseIs(`TAL-CP${a}x${b}`))}],
+ [/\b(?:tal-)?(?:caro|cell?)\s*-?\s*(?:cell )?(?:tam giac|tg)\s*-?\s*(150|200)?(?:\s*x\s*\d+)*/,m=>PRODUCTS.filter(p=>p.main&&p.base.startsWith('TAL-CELTG'+(m[1]||'')))],
+ [/\b(?:tal-)?(?:caro|cell?)\s*-?\s*(?:cell |caro )?(50|75|100|150|200)?(?:\s*x\s*(?:50|75|100|150|200))?(?!\d)/,m=>PRODUCTS.filter(p=>p.main&&(m[1]?p.base==='TAL-CEL'+m[1]:/^TAL-CEL\d/.test(p.base)))],
+ [new RegExp(`\\b(?:tal-)?u\\s*-?\\s*(30|40|50|60)(?:(?:\\s*[x\\-*/]\\s*|\\s*cao\\s*)(\\d{2,3})\\b|\\s+(\\d{2,3})\\b${NU})?`),m=>{
+   const h=m[2]||m[3],all=PRODUCTS.filter(p=>p.main&&p.base.startsWith(`TAL-U${m[1]}x`)),one=all.filter(p=>p.base===`TAL-U${m[1]}x${h}`);if(h&&!one.length)all.note=`Bảng giá không có U${m[1]}x${h}, chọn cỡ gần nhất hoặc kiểm tra lại`;return one.length?one:all}],
+ [/\b(?:sl\s*-?\s*)?85\s*-?\s*(c|r)\b|\b(?:lam|chan nang)\s*(?:chan nang )?(c|r)\s*85\b/,m=>PRODUCTS.filter(baseIs('SL-85'+(m[1]||m[2]).toUpperCase()))],
+ [/\b(?:sl\s*-?\s*)?132\s*-?\s*z\b|\bz\s*-?\s*132\b/,()=>PRODUCTS.filter(baseIs('SL-132Z'))],
+ [new RegExp(`\\b(?:tal-)?c(?:-?|\\s+)(100|150|200|85|110)\\b(?:(?<=c\\s+\\d+)${NU})?`),m=>PRODUCTS.filter(baseIs(m[1]==='85'||m[1]==='110'?'TAL-C'+m[1]:'TAL-C-'+m[1]))],
+ [/\b(?:tal-)?g(?:-?|\s+)(100|150|200)\b/,m=>PRODUCTS.filter(baseIs('TAL-G'+m[1]))],
+ [/\b(?:tal-)?s(?:-?|\s+)(200|300)\b/,m=>PRODUCTS.filter(baseIs('TAL-S'+m[1]))],
+ [/\b(?:tal-)?b-?(180|130|80|30)\b/,m=>PRODUCTS.filter(baseIs('TAL-B-'+m[1]))],
+ [/\bm-?(175|120)\b/,m=>PRODUCTS.filter(baseIs('M-'+m[1]))],
+ [/\bp-?(118|168)\b/,m=>PRODUCTS.filter(baseIs('P-'+m[1]))],
+ [/\b(?:tal-)?(v|vj|vw)-?100\b/,m=>PRODUCTS.filter(baseIs(`TAL-${m[1].toUpperCase()}100`))],
+ [/\bv\s*-?\s*screen\b/,()=>PRODUCTS.filter(p=>p.main&&/^TAL-V/.test(p.base))],
+ [/\b(?:tal-)?(?:ong tron )?d-?50\b|\bong tron\b/,()=>PRODUCTS.filter(baseIs('TAL-D50'))],
+ [/\b(?:hook\s*-?\s*on|h(?=-?\d{3,4}x))\s*-?\s*(?:(\d{3,4})\s*x\s*\d{3,4})?/,m=>PRODUCTS.filter(p=>p.main&&(m[1]?p.base===(/1200/.test(m[0])?'H-1200x600':'H-600x600'):/^H-/.test(p.base)))],
+ [/\b(?:tam giac vuong|tg-?800)\b(?:\s*800)?/,()=>PRODUCTS.filter(baseIs('TG-800'))],
+ [/\b(?:tam giac(?: deu)?|tg-?1000)\b(?:\s*-?\s*3d)?(?:\s*1000)?/,m=>PRODUCTS.filter(p=>/3d/.test(m[0])?p.base==='TG-1000-3D':/^TG-1000/.test(p.base))],
+ [/\b(?:luc giac|lg-?700)\b(?:\s*-?\s*3d)?/,m=>PRODUCTS.filter(p=>/3d/.test(m[0])?p.base==='LG-700-3D':/^LG-/.test(p.base))],
+];
+const ids=(...a)=>a.map(i=>byId[i]);
+const ACC=PRODUCTS.filter(p=>!p.main);
+const ACCRX=ACC.filter(p=>norm(p.id)!=='tan').sort((a,b)=>b.id.length-a.id.length)
+  .map(p=>[new RegExp('\\b'+norm(p.id).replace(/-/g,'[- ]?')+'\\b'),p]);
+function findAcc(n){
+  let m;
+  for(const [rx,p] of ACCRX)if(m=rx.exec(n))return{m,c:[p]};
+  const T=[
+   [/\b(?:thanh )?ty\s*-?\s*(?:ren|treo)?\b(?:\s*m\s*6\b)?/,()=>ids('TRM6')],
+   [/\b(?:con )?tan\b/,()=>ids('TÁN')],[/\bbass?\b(?:\s*(?:2|hai) lo\b)?|\bbat\b(?:\s*(?:2|hai) lo\b)?/,()=>ids('BASS')],
+   [/\b(?:thanh |nep )?v\s*-?\s*(?:goc|vien|nhom|thep|tuong)\b(?:\s*(?:bang )?(nhom|thep))?/,(m)=>/nhom/.test(m[0])?ids('XVGN'):/thep/.test(m[0])?ids('XVGT'):ids('XVGN','XVGT')],
+   [/\bxuong\s*(?:ca )?c\s*-?\s*38\b|\bc38\b/,()=>/moc/.test(n)?ids('MC38'):/noi/.test(n)?ids('NC38'):ids('XC38')],
+   [/\bxuong\s*tam giac\b/,()=>/moc/.test(n)?ids('MXTG'):/noi/.test(n)?ids('NXTG'):ids('XTG')],
+   [/\bmoc\b(?:\s*treo\b)?(?:\s*(?:khung )?xuong\b)?|\bkep\b(?:\s*treo\b)?/,()=>'moc'],
+   [/\bnoi\b(?:\s*(?:thanh )?xuong\b)?/,()=>'noi'],[/\b(?:thanh )?ron\b/,()=>'ron'],
+   [/\b(?:thanh )?(?:khung )?xuong\b|\bkhung\b(?: treo\b)?/,()=>'fr'],
+  ];
+  for(const [rx,f] of T)if(m=rx.exec(n)){const r=f(m);return typeof r==='string'?{m,kind:r}:{m,c:r}}
+  return null;
+}
+function findMain(n){for(const [rx,f] of MAIN){const m=rx.exec(n);if(m){const c=f(m);if(c.length)return{m,c}}}return null}
+const blank=(n,i,l)=>n.slice(0,i)+'\x01'.repeat(l)+n.slice(i+l);
+
+function parseSeg(raw){
+  let n=norm(raw),r={raw:raw.trim()},m;
+  const cut=m=>{n=blank(n,m.index,m[0].length)};
+  let acc=findAcc(n),main=findMain(n);
+  if(acc&&main&&acc.c&&acc.m.index<=main.m.index+main.m[0].length&&acc.m.index+acc.m[0].length>main.m.index)main=null; // mã phụ kiện trùng chữ
+  if(acc&&main&&!acc.c&&acc.m.index>main.m.index&&/\b(kem|gom|co|ca|chua|khong|chi)\b/.test(n)){r.withFrame=!/\b(chua|khong)\b/.test(n);acc=null}
+  else if(acc&&main&&!acc.c&&/\b(khong|chua)\s*(bao gom )?$/.test(n.slice(0,acc.m.index))){r.withFrame=false;acc=null}
+  if(main&&/\b(chi|moi)\s+(lay )?tam\b/.test(n))r.withFrame=false;
+  if(main)cut(main.m);
+  if(acc){r.acc=acc.c||null;r.kind=acc.kind;r.isAcc=true;r.hint=main&&main.c;cut(acc.m)}
+  else if(main)r.main=main.c;
+  // Màu
+  const stop=`(?=\\x01|\\s+(?:dai|day|cho|ck|chiet)\\b|\\s+\\d[\\d.,]*\\s*(?:${UNIT}|mm|m)\\b|$)`;
+  if(m=new RegExp(`\\bmau(?: son)?\\s*:?\\s*([^\\x01]+?)${stop}`).exec(n)){const at=m.index+m[0].length-m[1].length;r.color=raw.substr(at,m[1].length).trim();cut(m)}
+  else if(m=/\b(van go(?: (?:soi|oc cho|cam xe|huong|tram|sang|dam))?|trang(?: (?:sua|su|mo|bong))?|den(?: (?:mo|bong))?|ghi(?: (?:sang|dam))?|xam(?: (?:sang|dam))?)\b/.exec(n)){r.color=raw.substr(m.index,m[0].length);cut(m)}
+  if(r.color)r.color=r.color[0].toUpperCase()+r.color.slice(1);
+  if(m=/\bday\s*(\d+(?:[.,]\d+)?)\s*(?:mm|ly|li)?\b/.exec(n)||/\b([01][.,]\d+)\s*(?:mm|ly|li)\b/.exec(n)||(r.main&&/(?:^|[\sx\x01])(0[.,]\d|1[.,]0)(?=\s|$|\x01)/.exec(n))){r.thick=pnum(m[1],1);cut(m)}
+  // Số lượng có đơn vị
+  if(m=/(\d[\d.,]*)\s*(m2|met vuong|m vuong)\b/.exec(n)){if(!/\bdai\s*$/.test(n.slice(0,m.index))||!/m2/.test(m[0])){r.qty=pnum(m[1]);r.unit='m2';cut(m)}}
+  if(m=/(\d[\d.,]*)\s*(md|met dai|m dai)\b/.exec(n)){r.md=pnum(m[1]);cut(m)}
+  // Chiều dài
+  if(m=/(?:\bdai\s*:?\s*)?\b(\d+)\s?m(\d{1,2})\b/.exec(n)){r.len=+(m[1]+'.'+m[2]);cut(m)}
+  else if(m=/\bdai\s*:?\s*(\d+(?:[.,]\d+)?)\s*(met|mm|cm|m)?\b/.exec(n)||/\b(\d+(?:[.,]\d+)?)\s*(met|mm|cm|m)\b/.exec(n)){
+    let v=pnum(m[1],m[2]!=='mm'&&+m[1].replace(/[.,]/,'.')<100);if(m[2]==='mm'||(!m[2]&&v>=100))v/=1000;else if(m[2]==='cm')v/=100;r.len=+v.toFixed(4);cut(m)}
+  if(r.qty==null&&(m=/(\d[\d.,]*)\s*(thanh|cay|tam|cai|chiec|con|bo)\b/.exec(n))){r.qty=pnum(m[1]);r.unit=m[2]==='tam'?'tam':'thanh';cut(m)}
+  if(r.qty==null&&r.md==null&&(m=/(?:^|[\s\x01:])(\d[\d.,]*)(?=[\s\x01]|$)/.exec(n))){r.qty=pnum(m[1]);cut(m)}
+  return r;
+}
+function splitReq(text){
+  const out=[];
+  for(const ln of text.split(/[\n;]+/)){
+    const n=norm(ln);let s=0;
+    const cuts=[];
+    for(let i=0;i<n.length;i++){
+      if(n[i]===','&&!(/\d/.test(n[i-1]||'')&&/\d/.test(n[i+1]||'')))cuts.push([i,1]);
+      else if(n[i]==='+'&&!/\d/.test(n[i+1]||' '))cuts.push([i,1]);
+      else if(n[i]==='.'&&/\s/.test(n[i+1]||''))cuts.push([i,1]);
+    }
+    for(const m of n.matchAll(/\s(va|cung|kem|voi|them)(?=\s+\d)/g))cuts.push([m.index,m[0].length]);
+    cuts.sort((a,b)=>a[0]-b[0]);
+    const ps=[];for(const [i,l] of cuts){ps.push(ln.slice(s,i));s=i+l}ps.push(ln.slice(s));
+    const qx=new RegExp(`(?<![\\w.,])\\d[\\d.,]*\\s*(?:${UNIT}\\b|${ACCW})`,'g');
+    for(const p of ps){ // nhiều số lượng trong một câu không có dấu phẩy
+      const q=[...norm(p).matchAll(qx)].map(m=>m.index);let a=0;
+      for(const i of q.slice(1)){out.push(p.slice(a,i));a=i}out.push(p.slice(a));
+    }
+  }
+  return out.map(s=>s.replace(/^[\s\-•*]+|\s+$/g,'')).filter(Boolean);
+}
+const HEAD=[[/^(khach hang|khach|kh|kinh gui|ben mua|cong ty)\s*:\s*/,'kh'],[/^(dia chi|dc)\s*:\s*/,'dc'],[/^(nguoi nhan|lien he|sdt)\s*:\s*/,'nn'],[/^(du an|cong trinh)\s*:\s*/,'da'],[/^(giao hang|giao|dia diem giao hang)\s*:\s*/,'gh'],[/^(tien do|thoi gian giao hang)\s*:\s*/,'td']];
+const newLine=o=>({id:null,cands:[],color:'',qty:null,unit:null,len:null,sc:null,ck:null,price:null,raw:'',...o});
+function pickVariants(c,r){
+  let note=c.note||'';
+  if(r.thick!=null){const f=c.filter(p=>+p.t===r.thick);if(f.length)c=f;else note=`Không có độ dày ${fmt(r.thick,2)} mm cho sản phẩm này`}
+  if(r.withFrame!=null){const f=c.filter(p=>!/-[TK]$/.test(p.id)||p.id.endsWith(r.withFrame?'-K':'-T'));if(f.length)c=f}
+  return{c,note};
+}
+function parseRequest(text){
+  const lines=[],unk=[],info={};let last=null,lastMain=null;
+  const body=text.split('\n').filter(l=>{const t=l.trim(),n=norm(t);for(const [rx,k] of HEAD){const m=rx.exec(n);if(m){info[k]=t.slice(m[0].length);return false}}return true}).join('\n');
+  for(let seg of splitReq(body)){
+    let n=norm(seg),m;
+    if(m=/\b(?:ck|chiet khau|giam(?: gia)?)\s*:?\s*(\d+(?:[.,]\d+)?)\s*%?/.exec(n)){info.ck=pnum(m[1],1);seg=seg.slice(0,m.index)+seg.slice(m.index+m[0].length);if(!seg.trim())continue}
+    const r=parseSeg(seg);
+    if(r.isAcc){
+      last=newLine({raw:r.raw,color:r.color||'TC',qty:r.qty,acc:true,kind:r.kind,hint:r.hint,cands:r.acc||[],len:r.len});lines.push(last);
+    }else if(r.main){
+      const v=pickVariants(r.main,r);
+      last=lastMain=newLine({raw:r.raw,cands:v.c,note:v.note,color:r.color||'',qty:r.qty,unit:r.unit,len:r.len,md:r.md,mainq:true});lines.push(last);
+    }else if(r.qty!=null||r.md!=null||r.len!=null||r.color||r.thick!=null){
+      const t=r.color&&!r.qty&&!r.len&&lastMain&&!(last&&last.acc&&/^(mau|son)/.test(norm(seg))&&!lastMain)?lastMain:last;
+      if(!t){if(r.qty!=null){last=newLine({raw:r.raw,qty:r.qty,unit:r.unit,len:r.len,color:r.color||''});lines.push(last)}else unk.push(seg);continue}
+      const words=norm(seg).replace(/[\d.,]+\s*/g,' ').replace(/\b(dai|day|mau|son|thanh|cay|tam|cai|chiec|con|bo|m2|m|mm|met|vuong|md|moi|cho|loai|dung|lay|can|them)\b/g,' ').trim();
+      if(r.qty!=null&&!r.color&&words.length>2){last=newLine({raw:r.raw,qty:r.qty,unit:r.unit,len:r.len});lines.push(last);continue} // có tên lạ: để người dùng chọn
+      if((r.qty!=null||r.md!=null)&&(t.qty!=null||t.md!=null)){ // cùng sản phẩm, thêm chiều dài khác
+        last=newLine({...t,raw:r.raw,qty:r.qty,md:r.md,unit:r.unit||t.unit,len:r.len,color:r.color||t.color,same:true});lines.push(last);if(last.mainq)lastMain=last;
+      }else{
+        if(r.qty!=null){t.qty=r.qty;t.unit=r.unit||t.unit}if(r.md!=null)t.md=r.md;if(r.len!=null)t.len=r.len;
+        if(r.thick!=null){const v=pickVariants(t.cands,r);t.cands=v.c;t.note=v.note}
+        if(r.color){t.color=r.color;for(const o of lines)if(o!==t&&o.mainq&&!o.color&&o.cands[0]===t.cands[0])o.color=r.color}
+        t.raw+=', '+r.raw;
+      }
+    }else if(/[a-z]{2}/.test(n)&&!/^(bao gia|can|cho toi|cho minh|nhe|a|em)\b/.test(n))unk.push(seg);
+  }
+  // Xương, móc, nối, ron: suy theo sản phẩm trong yêu cầu
+  const mains=lines.filter(l=>l.mainq);
+  for(const l of lines)if(l.kind&&!l.cands.length){
+    const src=l.hint?[l.hint[0]]:mains.map(x=>x.cands[0]);
+    const s=[...new Set(src.flatMap(p=>p[l.kind]||[]))].map(i=>byId[i]);
+    const word={fr:/xương|khung/i,moc:/móc/i,noi:/nối/i,ron:/ron/i}[l.kind];
+    l.cands=s.length?s:ACC.filter(p=>word.test(p.name));
+    l.choose=s.length>1?(new Set(src.map(p=>p.base)).size>1&&!l.hint?'Có nhiều sản phẩm, chọn loại dùng cho dòng này':'Sản phẩm này có nhiều loại, chọn một loại'):'Chọn loại cho dòng này';
+  }
+  for(const l of lines){if(l.cands.length===1)l.id=l.cands[0].id;settle(l)}
+  return{lines,unk,info};
+}
+/* Đưa đơn vị về loại hợp với sản phẩm vừa chọn */
+function settle(l){
+  const p=byId[l.id];if(!p)return;
+  if(!p.main){l.unit=p.unit;if(l.len!=null&&p.len&&Math.abs(l.len-p.len)>.001)l.info=`Yêu cầu ghi dài ${fmt(l.len,3)} m, hàng có sẵn dài ${fmt(p.len,3)} m`;l.len=p.len??(l.len||null);if(!l.color)l.color='TC';return}
+  if(p.f!=null){
+    const f=factorOf(p);
+    if(l.unit==='tam')l.unit='thanh';
+    if(l.md!=null&&l.qty==null){if(l.len){l.qty=Math.ceil(l.md/l.len-1e-9);l.unit='thanh';l.info=`${fmt(l.md,2)} m dài, quy ra ${l.qty} thanh`}else{l.qty=+(l.md*f).toFixed(4);l.unit='m2';l.info=`${fmt(l.md,2)} m dài × ${fmt(f,3)} = ${fmt(l.qty,3)} m²`}l.md=null}
+    else if(l.unit==='m2'&&l.len&&l.qty){const q=l.qty;l.qty=Math.ceil(q/(l.len*f)-1e-9);l.unit='thanh';l.info=`${fmt(q,2)} m², quy ra ${l.qty} thanh dài ${fmt(l.len,3)} m`}
+    l.unit=l.unit||'thanh';
+  }else{l.unit=l.unit==='m2'||!p.panel?(l.unit&&l.unit!=='m2'?(l.info='Sản phẩm này tính theo m², kiểm tra lại số lượng','m2'):'m2'):(l.unit?'tam':'m2');l.len=null}
+  if(!l.color)l.color=p.base==='TAL-D50'?'Nhôm thô':'Trắng',l.defColor=true;
+}
+
+/* ---------- Tính giá ---------- */
+const round0=x=>Math.round(x+1e-7);
+function surcharge(p,color){ // trả null khi chưa biết
+  if(!p.main)return 0;
+  const c=norm(color||'');
+  if(/^trang/.test(c)||!c.trim()||(p.base==='TAL-D50'&&/^nhom tho/.test(c)))return 0;
+  if(!p.sc)return null;
+  if(/van go/.test(c))return 6;if(/^(ghi|den|xam)\b/.test(c))return 3;
+  return null;
+}
+function calc(l){
+  const r={err:[],warn:[]},p=byId[l.id];
+  if(!p&&!l.custom){r.err.push(l.note?l.note:l.cands.length?(l.choose||'Chọn đúng loại sản phẩm'):'Chưa nhận ra sản phẩm, chọn trong danh sách');return r}
+  if(l.note)r.warn.push(l.note);if(l.info)r.warn.push(l.info);
+  if(!(l.qty>0))r.err.push('Nhập số lượng');
+  if(l.custom){
+    if(!l.cname)r.err.push('Nhập tên hàng');if(l.price==null)r.err.push('Nhập đơn giá');
+    r.q=l.qty||0;r.u=l.price;r.unit=l.unit||'chiếc';
+  }else{
+    r.unit=p.unit;r.q=l.qty||0;
+    if(p.main){
+      if(l.unit==='thanh'&&p.f!=null){
+        r.f=factorOf(p);if(!(l.len>0))r.err.push('Nhập chiều dài thanh');
+        if(!factorOk(p))r.err.push({t:`Catalogue không ghi hệ số quy đổi. Đang tạm tính ${fmt(r.f,3)} m² cho 1 m dài, đúng không?`,b:'fok'});
+        r.q=+((l.qty||0)*(l.len||0)*r.f).toFixed(6);
+        if(l.len>6)r.warn.push('Dài trên 6 m: mẫu đơn hàng ghi sai số giao hàng +5%');
+      }else if(l.unit==='tam'){r.f=p.panel;r.q=+((l.qty||0)*r.f).toFixed(6)}
+      r.m2=r.q;
+      if(l.defColor&&l.color==='Trắng')r.warn.push('Yêu cầu chưa nêu màu, đang để Trắng');
+      if(l.unit!=='m2'&&l.qty%1)r.warn.push('Số lượng thanh/tấm đang là số lẻ');
+    }
+    r.list=priceOf(p);
+    const s=l.sc??surcharge(p,l.color);r.s=s;
+    if(l.price!=null)r.u=l.price;
+    else if(r.list==null)r.err.push('Chưa có trong bảng giá, nhập đơn giá (công cụ sẽ nhớ)');
+    else if(s==null)r.err.push(p.sc?`Chưa rõ phụ thu màu “${l.color}”, nhập % ở cột Màu (nhập 0 nếu không phụ thu)`:`Catalogue không nêu phụ thu màu cho mã này, nhập % ở cột Màu (nhập 0 nếu không phụ thu)`);
+    else r.u=round0(r.list*(1+s/100)*(1-(l.ck??(+info.ck||0))/100));
+  }
+  if(r.u!=null)r.amt=round0(r.q*r.u);
+  return r;
+}
+
+/* ---------- Giao diện ---------- */
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const DEF={kh:'',dc:'',nn:'',da:'',ngay:today(),so:'',nv:'',ck:0,vat:10,td:'03-05 NGÀY',hl:10,gh:'NHÀ MÁY TALIDA - 52A, TRẦN VĂN CHẨM, ẤP HẬU, TÂN THÔNG HỘI, CỦ CHI, TP.HCM'};
+let info={...DEF,...load('def',{})},lines=[],unk=[];
+const FIELDS=[['kh','Khách hàng','w'],['dc','Địa chỉ','w'],['nn','Người nhận'],['da','Dự án'],['ngay','Ngày báo giá','','date'],['so','Số ĐH (in ở bảng kê)'],['ck','Chiết khấu chung (%)','','number'],['vat','VAT (%)','','number'],['td','Tiến độ giao hàng'],['hl','Hiệu lực (ngày)','','number'],['nv','Người báo giá'],['gh','Địa điểm giao hàng','w']];
+function renderForm(){$('#form').innerHTML=FIELDS.map(([k,t,w,ty])=>`<label class="${w||''}">${t}<input data-f="${k}" type="${ty||'text'}" ${ty==='number'?'min="0" step="any"':''} value="${esc(info[k])}"></label>`).join('')}
+$('#form').addEventListener('change',e=>{const k=e.target.dataset.f;info[k]=e.target.type==='number'?(+e.target.value||0):e.target.value.trim();
+  save('def',Object.fromEntries(['nv','vat','td','hl','gh'].map(x=>[x,info[x]])));refresh()});
+
+const label=p=>`${p.short||p.id} · ${p.name}${p.t&&p.t!=='-'?' · '+p.t+' mm':''}${/-[TK]$/.test(p.id)?(p.id.endsWith('K')?' · có khung':' · chỉ tấm'):''}`;
+const OPT={};for(const g of ['main','acc'])OPT[g]=PRODUCTS.filter(p=>p.main===(g==='main')).map(p=>`<option value="${esc(p.id)}">${esc(label(p))}</option>`).join('');
+function optsFor(l){
+  const c=l.cands.length>1||(l.cands.length&&!l.id)?`<optgroup label="Phù hợp với yêu cầu">${l.cands.map(p=>`<option value="${esc(p.id)}">${esc(label(p))}</option>`).join('')}</optgroup>`:'';
+  return`<option value="">Chọn sản phẩm…</option>${c}<optgroup label="Trần, lam, tấm ốp">${OPT.main}</optgroup><optgroup label="Xương và phụ kiện">${OPT.acc}</optgroup>`;
+}
+const COLS=['#','Sản phẩm','Màu sắc','Số lượng','ĐVT','Dài (m)','KL tính giá','Giá công bố','Màu +%','CK %','Đơn giá','Thành tiền',''];
+function render(){
+  $('#tb thead').innerHTML=lines.length?'<tr>'+COLS.map((c,i)=>`<th scope="col" class="${[3,5,6,7,8,9,10,11].includes(i)?'num':''}">${c}</th>`).join('')+'</tr>':'';
+  $('#unk').innerHTML=unk.length?`<div class="iss">Chưa hiểu phần này, hãy kiểm tra lại: <b>${unk.map(esc).join(' · ')}</b></div>`:'';
+  $('#tb tbody').innerHTML=lines.length?lines.map((l,i)=>{
+    const p=byId[l.id],n=(k,w,st)=>`<input class="num" style="width:${w}px" type="number" min="0" step="any" data-i="${i}" data-k="${k}" aria-label="${st}" value="${l[k]??''}">`;
+    const units=l.custom?`<input style="width:70px" data-i="${i}" data-k="unit" aria-label="Đơn vị" value="${esc(l.unit)}">`
+      :p&&p.main&&(p.f!=null||p.panel)?`<select style="width:82px" data-i="${i}" data-k="unit" aria-label="Đơn vị">${(p.f!=null?[['thanh','thanh'],['m2','m²']]:[['m2','m²'],['tam','tấm']]).map(([v,t])=>`<option value="${v}" ${v===l.unit?'selected':''}>${t}</option>`).join('')}</select>`
+      :`<div class="calc" style="padding-top:6px">${p?(p.unit==='m2'?'m²':p.unit):''}</div>`;
+    const prod=l.custom?`<input data-i="${i}" data-k="cname" placeholder="Tên hàng" aria-label="Tên hàng" value="${esc(l.cname)}"><div class="row" style="margin-top:5px"><input style="width:110px" data-i="${i}" data-k="ccode" placeholder="Mã (nếu có)" aria-label="Mã hàng" value="${esc(l.ccode)}"><label class="hint"><input type="checkbox" style="width:auto" data-i="${i}" data-k="inbk" ${l.inbk?'checked':''}> Đưa vào bảng kê</label></div>`
+      :`<select data-i="${i}" data-k="id" aria-label="Sản phẩm">${optsFor(l)}</select>`;
+    return`<tr><td class="calc">${i+1}</td><td style="min-width:330px">${prod}${l.raw?`<div class="src">“${esc(l.raw)}”</div>`:''}<div data-o="iss" data-i="${i}"></div></td>
+    <td><input style="width:105px" data-i="${i}" data-k="color" aria-label="Màu sắc" value="${esc(l.color)}"></td><td>${n('qty',84,'Số lượng')}</td><td>${units}</td>
+    <td>${p&&p.main&&l.unit==='thanh'?n('len',76,'Chiều dài mét'):`<div class="num calc" style="padding-top:6px">${p&&!p.main&&l.len?fmt(l.len,3):''}</div>`}</td>
+    <td class="num calc" data-o="q" data-i="${i}"></td><td class="num calc" data-o="list" data-i="${i}"></td>
+    <td>${l.custom||(p&&!p.main)?'':n('sc',62,'Phụ thu màu phần trăm')}</td><td>${l.custom?'':n('ck',62,'Chiết khấu phần trăm')}</td><td>${n('price',110,'Đơn giá')}</td>
+    <td class="num calc" data-o="amt" data-i="${i}"></td><td><button class="x" data-del="${i}" aria-label="Xóa dòng ${i+1}">✕</button></td></tr>`}).join('')
+    :'<tr><td class="empty">Chưa có dòng nào. Gõ yêu cầu ở ô số 1 rồi bấm “Lập bảng”.</td></tr>';
+  lines.forEach((l,i)=>{const s=$(`select[data-i="${i}"][data-k="id"]`);if(s)s.value=l.id||''});
+  refresh();
+}
+let issCache={};
+function totals(){
+  const rs=lines.map(calc);let sum=0,m2=0,err=0;
+  rs.forEach(r=>{sum+=r.amt||0;m2+=r.m2||0;err+=r.err.length});
+  return{rs,sum,m2,err,vat:round0(sum*info.vat/100)};
+}
+function refresh(){
+  const t=totals();
+  t.rs.forEach((r,i)=>{
+    const l=lines[i],o=k=>$(`[data-o="${k}"][data-i="${i}"]`),inp=k=>$(`input[data-i="${i}"][data-k="${k}"]`);
+    o('q').textContent=r.q?`${fmt(r.q,3)}${r.unit==='m2'?' m²':''}`:'';o('list').textContent=fmt(r.list);o('amt').textContent=fmt(r.amt);
+    if(inp('sc'))inp('sc').placeholder=r.s??'?';if(inp('ck'))inp('ck').placeholder=info.ck||0;
+    inp('price').placeholder=l.price==null&&r.u!=null?r.u:'';
+    const h=r.err.map(e=>`<div class="iss err">${esc(e.t||e)}${e.b?`<button data-fok="${i}">Đúng</button><button data-fed="${i}">Sửa</button>`:''}</div>`).join('')+r.warn.map(w=>`<div class="iss">${esc(w)}</div>`).join('');
+    const el=o('iss');if(el.innerHTML!==h)el.innerHTML=h;
+  });
+  $('#t1').textContent=fmt(t.sum);$('#t2').textContent=fmt(t.vat);$('#t3').textContent=fmt(t.sum+t.vat);$('#t4').textContent=fmt(t.m2,2);
+  $('#pdf').disabled=$('#xl').disabled=!lines.length||t.err>0;
+  $('#st').textContent=!lines.length?'':t.err?`Còn ${t.err} chỗ cần xử lý (ô đỏ) trước khi xuất.`:'Đủ dữ liệu, có thể xuất.';
+  const colored=lines.some(l=>byId[l.id]?.main&&!/^trang/.test(norm(l.color||'')));
+  $('#fee').innerHTML=colored&&t.m2>0&&t.m2<50&&!lines.some(l=>l.fee)?`<span class="hint">Đơn dưới 50 m² có màu sơn: mẫu đơn hàng ghi phụ thu 1.000.000đ khi sơn tĩnh điện.</span> <button id="addfee">Thêm phụ thu</button>`:'';
+}
+$('#tb').addEventListener('change',e=>{
+  const {i,k}=e.target.dataset;if(k==null)return;const l=lines[i];let v=e.target.value;
+  if(k==='inbk'){l.inbk=e.target.checked;return}
+  if(k==='id'){l.id=v||null;l.note=l.info=null;l.sc=l.price=null;
+    const p=byId[v];if(p&&!p.main&&l.mainq){l.color='TC';l.len=null}settle(l);
+    if(p&&l.cands.length>1)for(const o of lines)if(o!==l&&!o.id&&!o.custom&&!o.acc===!l.acc&&o.cands.length===l.cands.length&&o.cands[0]===l.cands[0]){o.id=v;settle(o)}
+    render();return}
+  if(['qty','len','sc','ck','price'].includes(k)){l[k]=v===''?null:+v;if(k==='qty'||k==='len')l.info=null;
+    const p=byId[l.id];if(k==='price'&&p&&priceOf(p)==null&&l.price!=null){prices[p.id]=l.price;save('prices',prices);l.price=null;render();renderPrices();return}}
+  else l[k]=v.trim();
+  if(k==='color')l.defColor=false;
+  if(k==='unit'&&!l.custom){l.info=null;render();return}
+  refresh();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.del!=null){lines.splice(+d.del,1);render()}
+  if(d.fok!=null){const p=byId[lines[d.fok].id];factors[p.base]=factorOf(p);save('factors',factors);refresh();renderPrices()}
+  if(d.fed!=null){const p=byId[lines[d.fed].id],v=prompt(`${p.short}: 1 m dài tính bao nhiêu m²?`,String(factorOf(p)).replace('.',','));
+    if(v!=null){const x=pnum(v.trim(),1);if(x>0&&x<3){factors[p.base]=x;save('factors',factors);refresh();renderPrices()}else alert('Hệ số phải là số lớn hơn 0, ví dụ 0,1')}}
+  if(b.id==='addfee'){lines.push(newLine({custom:true,fee:true,inbk:false,cname:'Phụ thu sơn tĩnh điện dưới 50 m2',ccode:'PT',unit:'đơn',qty:1,price:1000000}));render()}
+});
+function go(){
+  const r=parseRequest($('#req').value);lines=r.lines;unk=r.unk;
+  for(const k in r.info)info[k]=r.info[k];renderForm();render();
+}
+$('#go').onclick=()=>{if(lines.length&&lines.some(l=>l.touched)&&!confirm('Lập lại sẽ thay các dòng đang có. Tiếp tục?'))return;go()};
+$('#tb').addEventListener('change',e=>{const l=lines[e.target.dataset.i];if(l)l.touched=true});
+$('#req').addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter')$('#go').click()});
+$('#new').onclick=()=>{if((lines.length||$('#req').value.trim())&&!confirm('Xóa yêu cầu, bảng vật tư và thông tin khách hiện tại?'))return;
+  lines=[];unk=[];$('#req').value='';info={...DEF,...load('def',{}),ngay:today()};renderForm();render();$('#req').focus()};
+$('#sample').onclick=()=>{$('#req').value='Khách: Công ty ABC\nDự án: Nhà mẫu\n100 thanh C100 dài 4m, 50 thanh dài 3m, màu vân gỗ\n60 thanh U30x50 dài 5m8 màu đen\n30 xương C100, 20 xương U30\n10 ty ren, 200 tán, 60 bass';$('#go').click()};
+$('#add').onclick=()=>{lines.push(newLine({qty:null}));render()};
+$('#addc').onclick=()=>{lines.push(newLine({custom:true,inbk:true,cname:'',ccode:'',unit:'chiếc'}));render()};
+
+function renderPrices(){
+  const q=norm($('#pq').value.trim());
+  $('#plist').innerHTML='<table><tr><th>Mã</th><th>Tên</th><th>Dày</th><th>ĐVT</th><th class="num">Giá công bố</th><th class="num">Giá đang dùng</th><th class="num">m² cho 1 m dài</th></tr>'+PRODUCTS.filter(p=>!q||norm(p.id+' '+(p.short||'')+' '+p.name).includes(q)).map(p=>
+   `<tr><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${esc(p.t)}</td><td>${p.unit==='m2'?'m²':p.unit}</td><td class="num">${fmt(p.price)}</td><td class="num"><input type="number" min="0" data-pp="${esc(p.id)}" aria-label="Giá ${esc(p.id)}" value="${prices[p.id]??''}" placeholder="${p.price??'chưa có'}"></td><td class="num">${p.f!=null?`<input type="number" min="0" step="any" data-pf="${esc(p.base)}" aria-label="Hệ số ${esc(p.id)}" value="${factors[p.base]??''}" placeholder="${p.f}${p.ok?'':' (tạm tính)'}">`:''}</td></tr>`).join('')+'</table>';
+}
+$('#pq').addEventListener('input',renderPrices);
+$('#plist').addEventListener('change',e=>{const d=e.target.dataset,v=e.target.value,o=d.pp?prices:factors,k=d.pp||d.pf;if(v===''||!(+v>=0)||(d.pf&&!(+v>0)))delete o[k];else o[k]=+v;save('prices',prices);save('factors',factors);refresh()});
+$('#exp').onclick=()=>dl(new Blob([JSON.stringify({prices,factors},null,1)],{type:'application/json'}),'gia-talida.json');
+$('#imp').onclick=()=>$('#impf').click();
+$('#impf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());
+  const ok=x=>Object.fromEntries(Object.entries(x||{}).filter(([,v])=>typeof v==='number'&&v>=0));
+  if(!o.prices&&!o.factors)throw 0;prices=ok(o.prices);factors=ok(o.factors);save('prices',prices);save('factors',factors);renderPrices();refresh()}catch{alert('Tệp này không phải tệp giá đã lưu từ công cụ.')}};
+
+/* ---------- Dựng nội dung báo giá và bảng kê (dùng chung cho Excel và PDF) ----------
+   Mỗi bảng = {name,title,w:[bề rộng cột, pt],rows,head:số thứ tự dòng đề mục,breaks}.
+   Mỗi dòng = {h,k:nhóm không tách trang,c:[ô]}; ô = {a,b:cột đầu/cuối,n:số dòng gộp,t:[đoạn],v:số,f:()=>công thức,nf,...kiểu}. */
+const RED='C8202B',INK='1F2428',MUT='5B646D',LINE='B5BCC3';
+const FN=RES.fonts,LH=1.28,PAD=3.5;
+const NFS={int:'#,##0',m2:'#,##0.00',len:'#,##0.00#',fac:'0.00##'},NFD={int:[0,0],m2:[2,2],len:[2,3],fac:[2,4]};
+const numText=(v,nf)=>v.toLocaleString('vi-VN',{minimumFractionDigits:NFD[nf][0],maximumFractionDigits:NFD[nf][1]});
+const clean=s=>String(s??'').normalize('NFC').replace(/[\x00-\x09\x0b-\x1f]/g,' ');
+const tw=(s,z,k)=>{let w=0;for(const c of s)w+=(FN[k].map[c]||FN[k].map['?'])[1];return w*z/1000};
+// Đoạn: chuỗi, hoặc danh sách [chữ,{b,i,c,z}]. Trả về các dòng đã xuống hàng.
+const runsOf=(p,c)=>(typeof p==='string'?[[p]]:p).map(([s,o={}])=>({s:clean(s),z:o.z||c.z||9.5,b:o.b??c.b1,i:o.i??c.i,c:o.c||c.c||INK}));
+const fkey=r=>r.b?'B':r.i?'I':'R';
+function wrapCell(c,w){
+  const out=[],W=(w-2*PAD)*.97;
+  for(const p of c.t){
+    let ln=[],x=0;const push=()=>{out.push(ln);ln=[];x=0};
+    for(const r of runsOf(p,c)){
+      for(let s of r.s.split(/(?<= )|(?<=[\/;])/)){
+        let sw=tw(s.trimEnd(),r.z,fkey(r));
+        if(x&&x+sw>W)push();
+        while(sw>W&&s.length>1){let n=1;while(n<s.length&&tw(s.slice(0,n+1),r.z,fkey(r))<=W)n++;ln.push({...r,s:s.slice(0,n)});push();s=s.slice(n);sw=tw(s.trimEnd(),r.z,fkey(r))} // chữ dài hơn cột
+        const l=ln[ln.length-1];if(l&&l.r===r)l.s+=s;else ln.push({...r,s,r});
+        x+=tw(s,r.z,fkey(r));
+      }
+    }
+    if(!ln.length)ln.push({s:'',z:c.z||9.5,c:INK});push();
+  }
+  return out;
+}
+const lineH=ln=>Math.max(...ln.map(r=>r.z))*LH;
+const textH=(c,w)=>c.t?wrapCell(c,w).reduce((a,l)=>a+lineH(l),0):(c.z||9.5)*LH;
+const colW=(s,c)=>s.w.slice(c.a,(c.b??c.a)+1).reduce((a,x)=>a+x,0);
+/* Tính chiều cao dòng, số dòng Excel và chỗ ngắt trang */
+const PAGE={w:595.28,h:841.89,top:26,bot:36};
+function layout(s){
+  s.rows.forEach((r,i)=>{r.n=i+1;r.h=Math.max(r.h||0,...r.c.filter(c=>!c.n||c.n===1).map(c=>textH(c,colW(s,c))+(r.p??7)))});
+  s.rows.forEach((r,i)=>{for(const c of r.c)if(c.n>1){const g=s.rows.slice(i,i+c.n),d=textH(c,colW(s,c))+7-g.reduce((a,x)=>a+x.h,0);if(d>0)g.forEach(x=>x.h+=d/c.n)}});
+  for(const r of s.rows)r.h=Math.ceil(r.h/.75)*.75;
+  const max=PAGE.h-PAGE.top-PAGE.bot-12,hh=s.rows[s.head].h;let y=0;s.breaks=[];
+  // Dư một chút thì thu nhỏ cho gọn trong 1 trang
+  const all=s.rows.reduce((a,r)=>a+r.h,0);s.fit=all<=max?1:max/all;if(s.fit>=.84)return s;s.fit=1;
+  for(let i=0;i<s.rows.length;){
+    let j=i+1;while(j<s.rows.length&&s.rows[i].k!=null&&s.rows[j].k===s.rows[i].k)j++;
+    const h=s.rows.slice(i,j).reduce((a,r)=>a+r.h,0);
+    if(y&&y+h>max&&i>s.head+1){s.breaks.push(i);y=hh}
+    y+=h;i=j;
+  }
+  return s;
+}
+/* Số tiền bằng chữ */
+function inWords(n){
+  const D=['không','một','hai','ba','bốn','năm','sáu','bảy','tám','chín'],U=['','nghìn','triệu'];
+  if(!n)return'Không đồng';
+  const tri=(x,full)=>{const a=Math.floor(x/100),b=Math.floor(x/10)%10,c=x%10,o=[];
+    if(full||a)o.push(D[a],'trăm');
+    if(b>1)o.push(D[b],'mươi');else if(b===1)o.push('mười');else if(c&&(full||a))o.push('lẻ');
+    if(c)o.push(c===1&&b>1?'mốt':c===5&&b?'lăm':D[c]);return o.join(' ')};
+  const low=(x,full)=>{const p=[];[2,1,0].forEach(i=>{const t=Math.floor(x/1000**i)%1000;if(t){p.push(tri(t,full||p.length>0)+(U[i]?' '+U[i]:''))}});return p.join(' ')};
+  const hi=Math.floor(n/1e9),s=[hi?low(hi,false)+' tỷ':'',low(n%1e9,hi>0)].filter(Boolean).join(' ')+' đồng';
+  return s[0].toUpperCase()+s.slice(1);
+}
+const codeOf=l=>l.custom?(l.ccode||''):byId[l.id].short;
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
+const colorOf=l=>/^tc$/i.test(l.color||'')?'Tiêu chuẩn':cap(l.color||'');
+function descOf(l,full){
+  const p=byId[l.id];if(l.custom)return[l.cname];
+  if(!p.main)return[[[p.name+(/^Phụ kiện|^-$/.test(p.conf)?'':/^Dài/.test(p.conf)?', '+p.conf.toLowerCase().replace(/(\d+) ?mm/,(_,x)=>fmt(x/1000,3)+'m'):' '+p.conf),{z:9}]]];
+  const o={z:8.5,c:MUT},a=[[[`${p.sys.replace(/^Hệ (.)/,(_,x)=>x.toUpperCase())} ${p.nm}`,{b:1}]],[['Quy cách: '+p.qc,{z:8.5}]]];
+  if(full)a.push([['Bề mặt: '+p.sf,o]],[['Phụ kiện kèm theo: '+p.pk,o]]);
+  return a;
+}
+const COMPANY={name:'CÔNG TY TNHH TALIDA VIỆT NAM',mst:'0318 094 306',dc:'38 Đường S3, Tây Thạnh, Tân Phú, TP.HCM',tel:'0789 86 7707 - 084 695 8668',
+  bank:['CÔNG TY TNHH TALIDA VIỆT NAM - 1041727902 - Ngân hàng Vietcombank - CN Tân Phú','NGUYỄN THỊ LAN DUYÊN - 060181401489 - Saccombank PDG Phan Huy Ích']};
+const SECT=['VẬT TƯ CHÍNH','XƯƠNG VÀ PHỤ KIỆN','HẠNG MỤC KHÁC'];
+const TH=(names,left)=>({k:'h',p:10,c:names.map((t,a)=>({a,t:[t],z:8,bold:1,c:'FFFFFF',fill:RED,al:'center',bd:1}))});
+const qn=n=>`'${n}'!`;
+function buildDocs(){
+  const t=totals(),items=lines.map((l,i)=>({l,r:t.rs[i],p:byId[l.id]})),vt=String(info.vat).replace('.',','),[y,mo,da]=info.ngay.split('-');
+  const uName=it=>it.l.custom?cap(it.l.unit):it.p.main?({thanh:'Thanh',tam:'Tấm',m2:'m²'}[it.l.unit]):cap(it.p.unit);
+  const sec=it=>it.l.custom?2:it.p.main?0:1,groups=new Map();
+  items.forEach((it,i)=>{const k=it.l.custom?'c'+i:[it.l.id,norm(colorOf(it.l)).trim(),it.r.u].join('|');if(!groups.has(k))groups.set(k,{its:[],s:sec(it)});groups.get(k).its.push(it)});
+  const G=[...groups.values()].sort((a,b)=>a.s-b.s); // cùng số thứ tự ở cả hai bảng
+  G.forEach((g,i)=>g.no=i+1);
+  const bar={k:'top',h:74,c:[{a:0,b:8,img:1,t:['']}]};
+  const title=(s,sub)=>[{k:'top',h:27,c:[{a:0,b:s,t:[sub.t],z:20,bold:1,al:'center'}]},{k:'top',h:16,c:[{a:0,b:s,t:[sub.d],i:1,z:9.5,c:MUT,al:'center'}]}];
+  const infoRows=(L,R,last)=>{const n=Math.max(L.length,R.length),f=x=>[[x[0]+': ',{c:MUT}],[x[1]||'',{b:x[2]}]];
+    return[{k:'top',h:6,p:0,c:[{a:0,b:last,t:[''],z:4,top:1}]},...Array.from({length:n},(_,i)=>({k:'top',p:3,c:[L[i]&&{a:0,b:3,t:[f(L[i])],va:'top',blank:!L[i][1]},R[i]&&{a:4,b:last,t:[f(R[i])],va:'top',blank:!R[i][1]}].filter(Boolean)}))]};
+  const gap=(h,k,last)=>({k,h,c:[{a:0,b:last,t:[''],z:4}]});
+  const secRow=(s,k,last,extra=[])=>({k,p:6,c:[{a:0,b:last,t:[`${'ABC'[s.i]}. ${SECT[s.s]}`],bold:1,z:9,fill:'ECEFF1',bd:1},...extra]});
+  const present=gs=>[0,1,2].filter(s=>gs.some(g=>g.s===s)).map((s,i)=>({s,i,gs:gs.filter(g=>g.s===s)}));
+
+  /* ---- Bảng kê ---- */
+  const bk={name:'BẢNG KÊ',title:'BẢNG KÊ CHI TIẾT VẬT TƯ',w:[24,54,146,53,36,42,40,41,52,42]};
+  const bkG=G.filter(g=>!g.its[0].l.custom||g.its[0].l.inbk),S1=present(bkG),N=9;
+  bk.rows=[bar,...title(N,{t:bk.title,d:`Ngày ${da} tháng ${mo} năm ${y}`+(info.so?` · Số ĐH: ${info.so}`:'')}),
+    ...infoRows([['Bên mua',info.kh,1],['Địa chỉ',info.dc],['Người nhận',info.nn]],[['Bên bán',COMPANY.name,1],['Dự án',info.da,1]],N),gap(8,'top',N)];
+  bk.head=bk.rows.length;bk.rows.push(TH(['STT','MÃ HÀNG','DIỄN GIẢI','MÀU SẮC','ĐVT','SỐ LƯỢNG','DÀI (m)','HỆ SỐ m²','DIỆN TÍCH (m²)','GHI CHÚ']));
+  const m2Cells=[];
+  for(const s of S1){
+    let first=true;const own=[];
+    const sr=S1.length>1?secRow(s,null,N):null;if(sr)bk.rows.push(sr);
+    for(const g of s.gs){
+      const main=s.s===0,refs=[];
+      for(let q=0;q<g.its.length;q+=12){ // nhóm quá dài thì chia để không tràn trang
+        const part=g.its.slice(q,q+12),k=`g${g.no}-${q}`;if(first&&sr)sr.k=k;first=false;
+        part.forEach((it,j)=>{
+          const l=it.l,th=main&&l.unit==='thanh',row={k,h:21,c:[]},n=part.length;
+          if(!j)row.c.push({a:0,n,t:[String(g.no)],al:'center',bd:1},{a:1,n,t:[codeOf(l)],bold:1,z:8.5,al:'center',bd:1},{a:2,n,t:descOf(l),bd:1},{a:3,n,t:[colorOf(l)],z:8.5,al:'center',bd:1});
+          row.c.push({a:4,t:[uName(it)],z:8.5,al:'center',bd:1},{a:5,v:l.qty,nf:l.qty%1||(main&&l.unit==='m2')?'m2':'int',al:'right',bd:1},
+            l.len&&(!main||th)?{a:6,v:l.len,nf:'len',al:'right',bd:1}:{a:6,t:[''],bd:1},
+            main&&l.unit!=='m2'?{a:7,v:it.r.f,nf:'fac',al:'right',c:MUT,bd:1}:{a:7,t:[''],bd:1},
+            main?{a:8,v:it.r.q,nf:'m2',al:'right',bold:1,bd:1,f:()=>th?`F${row.n}*G${row.n}*H${row.n}`:l.unit==='tam'?`F${row.n}*H${row.n}`:`F${row.n}`}:{a:8,t:[''],bd:1},{a:9,t:[''],bd:1});
+          bk.rows.push(row);refs.push(row);
+        });
+      }
+      const C=main?'I':'F',sumOf=c=>()=>`SUM(${c}${refs[0].n}:${c}${refs[refs.length-1].n})`;
+      g.ref=()=>`${qn(bk.name)}${C}${refs[0].n}`;
+      if(refs.length>1){
+        const same=new Set(g.its.map(uName)).size===1,sub={k:refs[refs.length-1].k,p:5,c:[{a:0,b:4,t:[`Cộng ${codeOf(g.its[0].l)} · ${colorOf(g.its[0].l)}`],i:1,al:'right',bd:1,fill:'F8F9FA'},
+          same?{a:5,v:+g.its.reduce((a,x)=>a+x.l.qty,0).toFixed(6),nf:g.its.some(x=>x.l.qty%1||(main&&x.l.unit==='m2'))?'m2':'int',f:sumOf('F'),al:'right',bd:1,fill:'F8F9FA'}:{a:5,t:[''],bd:1,fill:'F8F9FA'},{a:6,b:7,t:[''],bd:1,fill:'F8F9FA'},
+          main?{a:8,v:+g.its.reduce((a,x)=>a+x.r.q,0).toFixed(6),nf:'m2',f:sumOf('I'),bold:1,al:'right',bd:1,fill:'F8F9FA'}:{a:8,t:[''],bd:1,fill:'F8F9FA'},{a:9,t:[''],bd:1,fill:'F8F9FA'}]};
+        bk.rows.push(sub);g.ref=()=>`${qn(bk.name)}${C}${sub.n}`;g.subRow=sub;
+      }
+      if(main)m2Cells.push(()=>'I'+(g.subRow||refs[0]).n);
+    }
+  }
+  const tail=(s,from)=>{const r=s.rows,k=from>=0&&r[from]?r[from].k??(r[from].k='end'):'end';return k};
+  let k=tail(bk,bk.rows.length-1);if(k==='h')k='end';
+  if(m2Cells.length)bk.rows.push({k,p:9,c:[{a:0,b:7,t:['TỔNG DIỆN TÍCH (m²)'],bold:1,al:'right',bd:1,fill:'FBE9EA'},{a:8,v:+t.m2.toFixed(6),nf:'m2',f:()=>joinSum(m2Cells.map(f=>f())),bold:1,al:'right',bd:1,fill:'FBE9EA',c:RED},{a:9,t:[''],bd:1,fill:'FBE9EA'}]});
+  const note=(s,k,last,runs)=>s.rows.push({k,p:3,c:[{a:0,b:last,t:[runs],z:8.5}]}),head2=(s,k,last,x)=>s.rows.push({k,p:6,h:20,c:[{a:0,b:last,t:[x],bold:1,z:9,c:RED,va:'bottom'}]});
+  head2(bk,k,N,'GHI CHÚ');
+  if(m2Cells.length)note(bk,k,N,[['Cách tính diện tích: ',{b:1}],['thanh = số lượng × dài × hệ số; tấm = số lượng × hệ số.']]);
+  note(bk,k,N,[['Địa chỉ giao hàng: ',{b:1}],[info.gh]]);
+  note(bk,k,N,[['Thời gian giao hàng: ',{b:1}],[`${info.td.toLowerCase()} (không tính ngày lễ và Chủ nhật)`]]);
+  sign(bk,k,[[0,1,'BÊN MUA'],[2,2,'NHÂN VIÊN KINH DOANH'],[3,5,'NGƯỜI LẬP'],[6,9,'BÊN BÁN']]);
+
+  /* ---- Báo giá ---- */
+  const bg={name:'BÁO GIÁ',title:'BÁO GIÁ VẬT TƯ',w:[24,54,146,53,35,40,48,66,64]},S2=present(G),M=8;
+  bg.rows=[{...bar,c:[{a:0,b:M,img:1,t:['']}]},...title(M,{t:bg.title,d:`Ngày ${da} tháng ${mo} năm ${y}`}),
+    ...infoRows([['Kính gửi',info.kh,1],['Địa chỉ',info.dc],['Người nhận',info.nn],['Dự án',info.da,1]],[['Nơi gửi',COMPANY.name,1],['MST',COMPANY.mst],['Địa chỉ',COMPANY.dc],['Liên hệ',COMPANY.tel]],M),
+    {k:'top',h:19,c:[{a:0,b:M,t:['Cảm ơn Quý khách đã quan tâm đến sản phẩm của TALIDA. Chúng tôi xin gửi bảng báo giá như sau:'],i:1,z:9}]}];
+  bg.head=bg.rows.length;bg.rows.push(TH(['STT','MÃ HÀNG','NỘI DUNG SẢN PHẨM','MÀU SẮC','ĐVT','SỐ LƯỢNG','ĐƠN GIÁ (VND)','THÀNH TIỀN (VND)','GHI CHÚ']));
+  let sum=0;const secCells=[];
+  for(const s of S2){
+    const rows=[];let sr=null;
+    if(S2.length>1){sr=secRow(s,'g'+s.gs[0].no,6);bg.rows.push(sr)}
+    let st=0;
+    for(const g of s.gs){
+      const it=g.its[0],m2=it.r.unit==='m2',q=+g.its.reduce((a,x)=>a+x.r.q,0).toFixed(6),amt=round0(q*it.r.u);st+=amt;
+      const how=it.p?.main?g.its.filter(x=>x.l.unit!=='m2').slice(0,6).map(x=>[[x.l.unit==='tam'?`${fmt(x.l.qty,2)} tấm`:`${fmt(x.l.qty,2)} thanh × ${fmt(x.l.len,3)}m`,{z:7}]]):[];
+      if(g.its.length>6)how.splice(5,9,[['(xem bảng kê)',{z:8}]]);
+      const row={k:'g'+g.no,h:21,c:[{a:0,t:[String(g.no)],al:'center',bd:1},{a:1,t:[codeOf(it.l)],bold:1,z:8.5,al:'center',bd:1},{a:2,t:descOf(it.l,1),bd:1},{a:3,t:[colorOf(it.l)],z:8.5,al:'center',bd:1},
+        {a:4,t:[it.l.custom?cap(it.l.unit):m2?'m²':cap(it.p.unit)],z:8.5,al:'center',bd:1},{a:5,v:q,nf:m2||q%1?'m2':'int',f:g.ref,al:'right',bd:1},{a:6,v:it.r.u,nf:'int',al:'right',bd:1},
+        {a:7,v:amt,nf:'int',f:()=>`ROUND(F${row.n}*G${row.n},0)`,bold:1,al:'right',bd:1},{a:8,t:how.length?how:[''],al:'center',bd:1}]};
+      bg.rows.push(row);rows.push(row);
+    }
+    sum+=st;const f=()=>`SUM(H${rows[0].n}:H${rows[rows.length-1].n})`;
+    if(sr){sr.c.push({a:7,v:st,nf:'int',f,bold:1,z:9,al:'right',fill:'ECEFF1',bd:1},{a:8,t:[''],fill:'ECEFF1',bd:1});secCells.push(()=>'H'+sr.n)}else secCells.push(f);
+  }
+  const vat=round0(sum*info.vat/100),all=sum+vat;k='g'+G[G.length-1].no;
+  const tot=(x,v,f,o={})=>{const r={k,p:o.z?8:5,c:[{a:0,b:6,t:[x],bold:o.bold,al:'right',bd:1,...o},{a:7,v,nf:'int',f,bold:1,al:'right',bd:1,...o,z:9.5},{a:8,t:[''],bd:1,fill:o.fill}]};bg.rows.push(r);return r};
+  const r1=tot('Cộng tiền hàng (chưa VAT)',sum,()=>secCells.length>1?secCells.map(f=>f()).join('+'):secCells[0]()),r2=tot(`Thuế VAT ${vt}%`,vat,()=>`ROUND(H${r1.n}*${info.vat/100},0)`),
+    r3=tot('TỔNG THANH TOÁN (đã gồm VAT)',all,()=>`H${r1.n}+H${r2.n}`,{bold:1,z:10,c:RED,fill:'FBE9EA'});
+  const words=`Bằng chữ: ${inWords(all)}.`;
+  // Sửa số trong Excel thì dòng chữ tự để trống thay vì ghi sai
+  bg.rows.push({k,p:7,c:[{a:0,b:M,t:[words],i:1,f:()=>`IF(H${r3.n}=${all},"${words}","Bằng chữ: ")`}]});
+  head2(bg,k,M,'ĐIỀU KIỆN BÁO GIÁ');
+  [['Hiệu lực',`${info.hl} ngày kể từ ngày báo giá. Đơn giá trên chưa bao gồm VAT ${vt}%.`],
+   ['Thời gian giao hàng',`${info.td.toLowerCase()} (không tính ngày lễ và Chủ nhật).`],['Địa điểm giao hàng',info.gh],
+   ['Phạm vi','chỉ gồm nội dung thể hiện trong bảng; chưa gồm hao hụt thực tế của dự án, nhân công lắp đặt và các vật tư khác.'],
+   ['Sản phẩm','do TALIDA cung cấp như mẫu đã trình cho dự án. Lam dạng đúc bị hạn chế số lượng quy cách sản xuất. Tấm nhôm tính theo diện tích trải tấm, gồm cả phần chấn cạnh nếu có.'],
+   ['Đặt hàng','số lượng trên báo giá là tạm tính, khi chốt sẽ thống nhất bằng phiếu đặt hàng. Đơn giá có thể thay đổi khi số lượng thay đổi. Quý khách vui lòng xác nhận chủng loại, màu sắc, tiến độ và giá với bộ phận kinh doanh trước khi đặt hàng.']
+  ].forEach(([a,b],i)=>note(bg,k,M,[[`${i+1}. ${a}: `,{b:1}],[b]]));
+  head2(bg,k,M,'THÔNG TIN CHUYỂN KHOẢN');COMPANY.bank.forEach(x=>note(bg,k,M,[[x,{b:1}]]));
+  sign(bg,k,[[0,2,'KHÁCH HÀNG'],[4,8,'NGƯỜI BÁO GIÁ',info.nv]]);
+  function sign(s,k,who){const row=(h,f)=>s.rows.push({k,h,c:who.map(([a,b,...x])=>({a,b,al:'center',...f(x)}))});
+    s.rows.push(gap(8,k,s.w.length-1));row(15,x=>({t:[x[0]],bold:1,z:9}));row(12,()=>({t:['(Ký, ghi rõ họ tên)'],i:1,z:8,c:MUT}));row(44,()=>({t:['']}));row(16,x=>({t:[x[1]||''],bold:1}))}
+  for(const s of [bg,bk]){for(const r of s.rows)for(const c of r.c){if(c.bold)c.b1=1;c.z??=9.5}layout(s)}
+  return{bg,bk,sum,vat};
+}
+const joinSum=a=>a.length<2?a[0]:`SUM(${a.join(',')})`;
+
+/* ---------- Ghi Excel ---------- */
+const X=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const LET='ABCDEFGHIJ',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const NS=`xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${RT}"`;
+function styleBook(){
+  const mk=init=>{const a=[...init];return{a,id(x){let i=a.indexOf(x);if(i<0)i=a.push(x)-1;return i}}};
+  const font=(z,b,i,c)=>`<font>${b?'<b/>':''}${i?'<i/>':''}<sz val="${z}"/><color rgb="FF${c}"/><name val="Arial"/><family val="2"/></font>`;
+  const fonts=mk([font(10,0,0,INK)]),fills=mk(['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>']),side=n=>`<${n} style="thin"><color rgb="FF${LINE}"/></${n}>`;
+  const borders=mk(['<border><left/><right/><top/><bottom/><diagonal/></border>']),nfs=Object.values(NFS),xfs=mk(['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>']);
+  return{id(c){
+    const f=fonts.id(font(c.z,c.b1,c.i,c.c||INK)),fl=c.fill?fills.id(`<fill><patternFill patternType="solid"><fgColor rgb="FF${c.fill}"/><bgColor indexed="64"/></patternFill></fill>`):0;
+    const b=c.bd?borders.id(`<border>${['left','right','top','bottom'].map(side).join('')}<diagonal/></border>`):c.top?borders.id(`<border><left/><right/><top style="medium"><color rgb="FF${RED}"/></top><bottom/><diagonal/></border>`):0;
+    return xfs.id(`<xf numFmtId="${c.nf?164+nfs.indexOf(NFS[c.nf]):0}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${c.al||'left'}" vertical="${c.va||'center'}"${c.t?' wrapText="1"':''}/></xf>`);
+  },xml(){const g=(t,m)=>`<${t} count="${m.a.length}">${m.a.join('')}</${t}>`;
+    return`${H}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="${nfs.length}">${nfs.map((n,i)=>`<numFmt numFmtId="${164+i}" formatCode="${X(n)}"/>`).join('')}</numFmts>${g('fonts',fonts)}${g('fills',fills)}${g('borders',borders)}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${g('cellXfs',xfs)}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`}};
+}
+const richXml=c=>{
+  const ps=c.t.map(p=>runsOf(p,c));
+  if(ps.every(p=>p.length===1&&p[0].z===c.z&&!!p[0].b===!!c.b1&&p[0].c===(c.c||INK)))return`<t xml:space="preserve">${X(ps.map(p=>p[0].s).join('\n'))}</t>`;
+  return ps.map((p,i)=>p.map((r,j)=>`<r><rPr>${r.b?'<b/>':''}${r.i?'<i/>':''}<sz val="${r.z}"/><color rgb="FF${r.c}"/><rFont val="Arial"/><family val="2"/></rPr><t xml:space="preserve">${i&&!j?'\n':''}${X(r.s)}</t></r>`).join('')).join('');
+};
+function sheetXml(s,st,sel){
+  const grid=s.rows.map(()=>[]),mg=[];
+  s.rows.forEach((r,i)=>r.c.forEach(c=>{const b=c.b??c.a,n=c.n||1,id=st.id(c);
+    if(b>c.a||n>1)mg.push(`${LET[c.a]}${r.n}:${LET[b]}${r.n+n-1}`);
+    for(let y=0;y<n;y++)for(let x=c.a;x<=b;x++){const at=`r="${LET[x]}${r.n+y}" s="${id}"`;let o=`<c ${at}/>`;
+      if(!y&&x===c.a){if(c.f)o=c.t?`<c ${at} t="str"><f>${X(c.f())}</f><v>${X(c.t[0])}</v></c>`:`<c ${at}><f>${X(c.f())}</f><v>${c.v}</v></c>`;else if(c.v!=null)o=`<c ${at}><v>${c.v}</v></c>`;else if(c.t.length>1||typeof c.t[0]!=='string'||c.t[0])o=`<c ${at} t="inlineStr"><is>${richXml(c)}</is></c>`}
+      grid[i+y][x]=o}}));
+  return`${H}<worksheet ${NS}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" ${sel?'tabSelected="1" ':''}zoomScale="120" zoomScaleNormal="120" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${s.w.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${(w/.75/7).toFixed(4)}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r,i)=>`<row r="${r.n}" ht="${r.h}" customHeight="1">${grid[i].join('')}</row>`).join('')}</sheetData><mergeCells count="${mg.length}">${mg.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.35" right="0.35" top="0.35" bottom="0.45" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${s.breaks.length?0:1}"/><headerFooter><oddFooter>&amp;L&amp;8${X(s.title)}&amp;R&amp;8Trang &amp;P/&amp;N</oddFooter></headerFooter>${s.breaks.length?`<rowBreaks count="${s.breaks.length}" manualBreakCount="${s.breaks.length}">${s.breaks.map(b=>`<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks>`:''}<drawing r:id="rId1"/></worksheet>`;
+}
+const IMGW=410,IMGH=IMGW*RES.img.h/RES.img.w,IMGX=30;
+const drawXml=()=>`${H}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:absoluteAnchor><xdr:pos x="${IMGX*12700}" y="0"/><xdr:ext cx="${IMGW*12700}" cy="${Math.round(IMGH*12700)}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="TALIDA" descr="Thông tin công ty TALIDA"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${RT}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="${IMGX*12700}" y="0"/><a:ext cx="${IMGW*12700}" cy="${Math.round(IMGH*12700)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>`;
+const rels=a=>`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${a.map(([t,g],i)=>`<Relationship Id="rId${i+1}" Type="${RT}/${t}" Target="${g}"/>`).join('')}</Relationships>`;
+const unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c}return b=>{let c=~0;for(const x of b)c=t[(c^x)&255]^(c>>>8);return~c>>>0}})();
+function zip(files){
+  const en=new TextEncoder(),parts=[],cd=[];let off=0;
+  const le=(...a)=>{const o=[];for(const [v,n] of a)for(let i=0;i<n;i++)o.push((v>>>(8*i))&255);return Uint8Array.from(o)};
+  for(const [name,data] of files){
+    const b=typeof data==='string'?en.encode(data):data,nm=en.encode(name),crc=CRC(b),h=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[crc,4],[b.length,4],[b.length,4],[nm.length,2],[0,2]];
+    parts.push(le([0x04034b50,4],...h),nm,b);
+    cd.push(le([0x02014b50,4],[20,2],...h,[0,2],[0,2],[0,2],[0,4],[off,4]),nm);off+=30+nm.length+b.length;
+  }
+  const size=cd.reduce((a,b)=>a+b.length,0);
+  return new Blob([...parts,...cd,le([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[off,4],[0,2])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function buildXlsx(){
+  const d=buildDocs(),ss=[d.bg,d.bk],st=styleBook(),sh=ss.map((s,i)=>sheetXml(s,st,!i)),ct=(p,t)=>`<Override PartName="${p}" ContentType="application/vnd.openxmlformats-officedocument.${t}+xml"/>`;
+  return zip([
+    ['[Content_Types].xml',`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>${ct('/xl/workbook.xml','spreadsheetml.sheet.main')}${ss.map((_,i)=>ct(`/xl/worksheets/sheet${i+1}.xml`,'spreadsheetml.worksheet')+ct(`/xl/drawings/drawing${i+1}.xml`,'drawing')).join('')}${ct('/xl/styles.xml','spreadsheetml.styles')}</Types>`],
+    ['_rels/.rels',rels([['officeDocument','xl/workbook.xml']])],
+    ['xl/workbook.xml',`${H}<workbook ${NS}><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="13000"/></bookViews><sheets>${ss.map((s,i)=>`<sheet name="${s.name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><definedNames>${ss.map((s,i)=>`<definedName name="_xlnm.Print_Area" localSheetId="${i}">${qn(s.name)}$A$1:$${LET[s.w.length-1]}$${s.rows.length}</definedName>`).join('')}${ss.map((s,i)=>`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${qn(s.name)}$${s.head+1}:$${s.head+1}</definedName>`).join('')}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['xl/_rels/workbook.xml.rels',rels([...ss.map((_,i)=>['worksheet',`worksheets/sheet${i+1}.xml`]),['styles','styles.xml']])],
+    ['xl/styles.xml',st.xml()],...ss.flatMap((_,i)=>[[`xl/worksheets/sheet${i+1}.xml`,sh[i]],[`xl/worksheets/_rels/sheet${i+1}.xml.rels`,rels([['drawing',`../drawings/drawing${i+1}.xml`]])],[`xl/drawings/drawing${i+1}.xml`,drawXml()],[`xl/drawings/_rels/drawing${i+1}.xml.rels`,rels([['image','../media/image1.jpeg']])]]),
+    ['xl/media/image1.jpeg',unb(RES.img.data)],
+  ]);
+}
+
+/* ---------- Ghi PDF (chữ thật, phông nhúng sẵn) ---------- */
+function buildPdf(which){
+  const d=buildDocs(),pages=[];
+  for(const s of which.map(k=>d[k])){
+    const X0=(PAGE.w-s.w.reduce((a,x)=>a+x,0))/2,xs=s.w.reduce((a,w)=>[...a,a[a.length-1]+w],[X0]);
+    [0,...s.breaks].forEach((from,pi,arr)=>{
+      const to=arr[pi+1]??s.rows.length,rows=s.rows.slice(from,to),bgr=[],lin=[],txt=[];let y=PAGE.h-PAGE.top;
+      const n2=v=>+v.toFixed(2),rgb=c=>[0,2,4].map(i=>n2(parseInt(c.substr(i,2),16)/255)).join(' ');
+      const hex=(s,k)=>[...s].map(c=>(FN[k].map[c]||FN[k].map['?'])[0].toString(16).padStart(4,'0')).join('');
+      const text=(r,x,y,to=txt)=>r.s&&to.push(`BT /F${fkey(r)} ${r.z} Tf ${rgb(r.c)} rg ${n2(x)} ${n2(y)} Td <${hex(r.s,fkey(r))}> Tj ET`);
+      (pi?[s.rows[s.head],...rows]:rows).forEach((r,i,list)=>{
+        for(const c of r.c){
+          const x=xs[c.a],w=colW(s,c),h=list.slice(i,i+(c.n||1)).reduce((a,q)=>a+q.h,0),b=y-h;
+          if(c.img){bgr.push(`q ${IMGW} 0 0 ${n2(IMGH)} ${n2(X0+IMGX)} ${n2(y-IMGH)} cm /Im Do Q`);continue}
+          if(c.fill)bgr.push(`${rgb(c.fill)} rg ${n2(x)} ${n2(b)} ${n2(w)} ${n2(h)} re f`);
+          if(c.bd)lin.push(`${n2(x)} ${n2(b)} ${n2(w)} ${n2(h)} re S`);
+          if(c.top)bgr.push(`${rgb(RED)} RG 1.2 w ${n2(x)} ${n2(y)} m ${n2(x+w)} ${n2(y)} l S`);
+          if(c.blank)continue; // thông tin bỏ trống thì không in nhãn
+          const ls=c.t?wrapCell(c,w):[[{s:numText(c.v,c.nf),z:c.z,b:c.b1,i:c.i,c:c.c||INK}]],th=ls.reduce((a,l)=>a+lineH(l),0);
+          let ty=c.va==='top'?y-2.5:c.va==='bottom'?b+th+3:y-(h-th)/2;
+          for(const l of ls){
+            const e=l[l.length-1];e.s=e.s.trimEnd();
+            const lw=l.reduce((a,q)=>a+tw(q.s,q.z,fkey(q)),0);let tx=c.al==='center'?x+(w-lw)/2:c.al==='right'?x+w-PAD-lw:x+PAD;
+            const z=Math.max(...l.map(q=>q.z)),base=ty-lineH(l)/2-z*.35;
+            for(const q of l){text(q,tx,base);tx+=tw(q.s,q.z,fkey(q))}ty-=lineH(l);
+          }
+        }
+        y-=r.h;
+      });
+      pages.push({s,text,foot:[],x1:X0,x2:xs[xs.length-1],out(){const k=s.fit;return[`q ${k.toFixed(4)} 0 0 ${k.toFixed(4)} ${n2(PAGE.w/2*(1-k))} ${n2((PAGE.h-PAGE.top)*(1-k))} cm`,...bgr,`${rgb(LINE)} RG 0.6 w`,...lin,...txt,'Q',...this.foot].join('\n')}});
+    });
+  }
+  pages.forEach((p,i)=>{const o={z:8,c:MUT},b=`Trang ${i+1}/${pages.length}`;p.text({...o,s:p.s.title+(info.kh?' · '+clean(info.kh):'')},p.x1,20,p.foot);p.text({...o,s:b},p.x2-tw(b,8,'R'),20,p.foot)});
+  const en=new TextEncoder(),parts=[],off=[];let len=0;
+  const put=b=>{if(typeof b==='string')b=en.encode(b);parts.push(b);len+=b.length};
+  const obj=(id,dict,stream)=>{off[id]=len;put(`${id} 0 obj\n`);if(stream){if(typeof stream==='string')stream=en.encode(stream);put(dict.replace(/>>$/,`/Length ${stream.length}>>`)+'\nstream\n');put(stream);put('\nendstream')}else put(dict);put('\nendobj\n')};
+  const u16=s=>[...Array(s.length).keys()].map(i=>s.charCodeAt(i).toString(16).padStart(4,'0')).join('');
+  put('%PDF-1.5\n');put(Uint8Array.from([37,226,227,207,211,10]));
+  const P0=20,kids=pages.map((_,i)=>`${P0+i*2} 0 R`).join(' ');
+  obj(1,'<</Type/Catalog/Pages 2 0 R/Lang(vi-VN)>>');obj(2,`<</Type/Pages/Kids[${kids}]/Count ${pages.length}>>`);
+  obj(3,`<</Title<FEFF${u16(which.map(k=>d[k].title).join(' và '))}>/Author<FEFF${u16(COMPANY.name)}>>>`);
+  obj(4,`<</Type/XObject/Subtype/Image/Width ${RES.img.w}/Height ${RES.img.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode>>`,unb(RES.img.data));
+  ['R','B','I'].forEach((k,i)=>{
+    const f=FN[k],id=5+i*5,g=Object.entries(f.map).sort((a,b)=>a[1][0]-b[1][0]),nm='TALIDA+'+f.name;
+    obj(id,`<</Type/Font/Subtype/Type0/BaseFont/${nm}/Encoding/Identity-H/DescendantFonts[${id+1} 0 R]/ToUnicode ${id+4} 0 R>>`);
+    obj(id+1,`<</Type/Font/Subtype/CIDFontType2/BaseFont/${nm}/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>/FontDescriptor ${id+2} 0 R/CIDToGIDMap/Identity/DW 500/W[${g.map(([,[n,w]])=>`${n}[${w}]`).join('')}]>>`);
+    obj(id+2,`<</Type/FontDescriptor/FontName/${nm}/Flags 32/FontBBox[${f.box.join(' ')}]/ItalicAngle ${k==='I'?-12:0}/Ascent 905/Descent -212/CapHeight 716/StemV ${k==='B'?140:80}/FontFile2 ${id+3} 0 R>>`);
+    obj(id+3,`<</Filter/FlateDecode/Length1 ${f.raw}>>`,unb(f.data));
+    const bf=[];for(let j=0;j<g.length;j+=100){const q=g.slice(j,j+100);bf.push(`${q.length} beginbfchar\n${q.map(([c,[n]])=>`<${n.toString(16).padStart(4,'0')}> <${u16(c)}>`).join('\n')}\nendbfchar`)}
+    obj(id+4,'<<>>',`/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /U def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange\n${bf.join('\n')}\nendcmap end end`);
+  });
+  pages.forEach((p,i)=>{obj(P0+i*2,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PAGE.w} ${PAGE.h}]/Resources<</Font<</FR 5 0 R/FB 10 0 R/FI 15 0 R>>/XObject<</Im 4 0 R>>>>/Contents ${P0+i*2+1} 0 R>>`);obj(P0+i*2+1,'<<>>',p.out())});
+  const x=len,n=P0+pages.length*2;
+  put(`xref\n0 ${n}\n0000000000 65535 f \n${Array.from({length:n-1},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${n}/Root 1 0 R/Info 3 0 R>>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const fname=(pre,ext)=>`${pre} ${(info.kh||'khach').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,60)} ${info.ngay.replace(/-/g,'')}.${ext}`;
+const askName=()=>info.kh||confirm('Chưa nhập tên khách hàng. Vẫn xuất?');
+const done=(...n)=>$('#st').textContent='Đã xuất: '+n.join(' và ');
+$('#xl').onclick=()=>{if(!askName())return;const n=fname('Bao gia','xlsx');dl(buildXlsx(),n);done(n)};
+const menu=o=>{$('#pm').hidden=!o;$('#pdf').setAttribute('aria-expanded',o)};
+$('#pdf').onclick=()=>menu($('#pm').hidden);
+document.addEventListener('click',e=>{if(!e.target.closest('.pm'))menu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pm').hidden){menu(false);$('#pdf').focus()}});
+$('#pm').onclick=async e=>{
+  const k=e.target.dataset.pdf;if(!k)return;menu(false);if(!askName())return;
+  const one=(w,pre)=>{const n=fname(pre,'pdf');dl(buildPdf(w),n);return n};
+  if(k==='all')done(one(['bg','bk'],'Bao gia va bang ke'));else if(k==='bg')done(one(['bg'],'Bao gia'));else if(k==='bk')done(one(['bk'],'Bang ke'));
+  else{const a=one(['bg'],'Bao gia');await new Promise(r=>setTimeout(r,400));done(a,one(['bk'],'Bang ke'))}
+};
+renderForm();render();renderPrices();
+</script>
+</body>
+</html>

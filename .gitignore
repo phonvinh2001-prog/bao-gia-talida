@@ -1,0 +1,12 @@
+# Tệp riêng của công ty và khách hàng: không đưa lên GitHub
+*.xlsx
+*.xls
+*.pdf
+*.zip
+*.json.bak
+gia-talida.json
+
+# Tệp được tạo ra khi chạy nguon/build.py
+/Bao gia TALIDA.html
+/_site/
+__pycache__/
