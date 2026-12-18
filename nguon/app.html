@@ -740,7 +740,7 @@ $('#pdf').onclick=()=>menu($('#pm').hidden);
 document.addEventListener('click',e=>{if(!e.target.closest('.pm'))menu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pm').hidden){menu(false);$('#pdf').focus()}});
 $('#pm').onclick=async e=>{
-  const k=e.target.dataset.pdf;if(!k)return;menu(false);if(!askName())return;
+  const k=e.target.dataset.pdf;if(!k||$('#pdf').disabled)return;menu(false);if(!askName())return;
   const one=(w,pre)=>{const n=fname(pre,'pdf');dl(buildPdf(w),n);return n};
   if(k==='all')done(one(['bg','bk'],'Bao gia va bang ke'));else if(k==='bg')done(one(['bg'],'Bao gia'));else if(k==='bk')done(one(['bk'],'Bang ke'));
   else{const a=one(['bg'],'Bao gia');await new Promise(r=>setTimeout(r,400));done(a,one(['bk'],'Bang ke'))}
