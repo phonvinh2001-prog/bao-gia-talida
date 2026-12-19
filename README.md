@@ -2,6 +2,7 @@
 
 Gõ yêu cầu của khách bằng tiếng Việt (ví dụ `100 thanh C100 dài 4m, màu vân gỗ, 30 cây xương, 10 ty ren`),
 công cụ tự nhận sản phẩm, tính m² và đơn giá, rồi xuất **báo giá** và **bảng kê** ra Excel hoặc PDF.
+Nút **Xem trước** hiện đúng từng trang A4 sẽ xuất (gộp, chỉ báo giá hoặc chỉ bảng kê) trước khi tải về.
 
 Toàn bộ chạy trong trình duyệt, không có máy chủ: dữ liệu khách không gửi đi đâu.
 Giá sửa trong mục *Bảng giá* được lưu trên trình duyệt đang dùng (dùng *Lưu giá ra tệp* để chuyển sang máy khác).

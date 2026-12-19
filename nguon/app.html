@@ -56,6 +56,19 @@ details summary{cursor:pointer;font-weight:600}
 #plist{max-height:420px;overflow:auto;margin-top:8px}
 #plist input{width:130px;text-align:right}
 .empty{color:var(--mut);padding:18px 4px}
+/* Xem trước */
+#pv{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#e4e7ea}
+#pv::backdrop{background:#0006}
+#pv[open]{display:flex;flex-direction:column}
+.pvh{background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap}
+.pvh h2{margin:0 8px 0 0;font-size:16px}
+.tabs{display:flex;border:1px solid #b9c1c8;border-radius:6px;overflow:hidden}
+.tabs button{border:0;border-radius:0;border-right:1px solid #b9c1c8}.tabs button:last-child{border-right:0}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:#fff}
+#pvn{color:var(--mut);font-size:13px}
+#pvb{flex:1;overflow:auto;padding:20px 12px 40px;display:flex;flex-direction:column;align-items:center;gap:18px}
+#pvb svg{width:100%;max-width:820px;height:auto;background:#fff;box-shadow:0 1px 4px #0003;flex:none}
+#pvb svg text{white-space:pre}
 </style>
 </head>
 <body>
@@ -90,10 +103,17 @@ details summary{cursor:pointer;font-weight:600}
 <div class="bar">
   <div><small>Chưa VAT</small><b id="t1">0</b></div><div><small>VAT</small><b id="t2">0</b></div><div><small>Tổng thanh toán</small><b id="t3">0</b></div>
   <div><small>Tổng m²</small><b id="t4">0</b></div>
-  <span class="sp"></span><span id="st" role="status"></span><div class="pm"><button id="pdf" aria-haspopup="true" aria-expanded="false">Xuất PDF ▴</button><div id="pm" hidden>
+  <span class="sp"></span><span id="st" role="status"></span><div class="pm"><button id="pvo">Xem trước</button><button id="pdf" aria-haspopup="true" aria-expanded="false">Xuất PDF ▴</button><div id="pm" hidden>
     <button data-pdf="all">Báo giá + bảng kê, gộp 1 file</button><button data-pdf="two">Báo giá và bảng kê, tách 2 file</button><button data-pdf="bg">Chỉ báo giá</button><button data-pdf="bk">Chỉ bảng kê</button></div></div>
   <button class="pri" id="xl">Xuất Excel</button>
 </div>
+<dialog id="pv" aria-labelledby="pvt">
+  <div class="pvh"><h2 id="pvt">Xem trước</h2>
+    <div class="tabs" role="group" aria-label="Phần xem"><button data-pv="all">Báo giá + bảng kê</button><button data-pv="bg">Báo giá</button><button data-pv="bk">Bảng kê</button></div>
+    <span id="pvn"></span><span class="sp" style="flex:1"></span>
+    <button id="pvp">Xuất PDF phần này</button><button class="pri" id="pvx">Xuất Excel</button><button id="pvc" aria-label="Đóng xem trước">Đóng ✕</button></div>
+  <div id="pvb"></div>
+</dialog>
 <script>
 const PRODUCTS=/*PRODUCTS*/[];
 const RES=/*RES*/{};
@@ -381,7 +401,7 @@ function refresh(){
     const el=o('iss');if(el.innerHTML!==h)el.innerHTML=h;
   });
   $('#t1').textContent=fmt(t.sum);$('#t2').textContent=fmt(t.vat);$('#t3').textContent=fmt(t.sum+t.vat);$('#t4').textContent=fmt(t.m2,2);
-  $('#pdf').disabled=$('#xl').disabled=!lines.length||t.err>0;
+  $('#pvo').disabled=$('#pdf').disabled=$('#xl').disabled=!lines.length||t.err>0;
   $('#st').textContent=!lines.length?'':t.err?`Còn ${t.err} chỗ cần xử lý (ô đỏ) trước khi xuất.`:'Đủ dữ liệu, có thể xuất.';
   const colored=lines.some(l=>byId[l.id]?.main&&!/^trang/.test(norm(l.color||'')));
   $('#fee').innerHTML=colored&&t.m2>0&&t.m2<50&&!lines.some(l=>l.fee)?`<span class="hint">Đơn dưới 50 m² có màu sơn: mẫu đơn hàng ghi phụ thu 1.000.000đ khi sơn tĩnh điện.</span> <button id="addfee">Thêm phụ thu</button>`:'';
@@ -675,22 +695,20 @@ function buildXlsx(){
 }
 
 /* ---------- Ghi PDF (chữ thật, phông nhúng sẵn) ---------- */
-function buildPdf(which){
+/* Dàn trang dùng chung cho PDF và bản xem trước: mỗi trang là danh sách hình (tọa độ PDF, gốc ở góc dưới trái) */
+function pagesOf(which){
   const d=buildDocs(),pages=[];
   for(const s of which.map(k=>d[k])){
     const X0=(PAGE.w-s.w.reduce((a,x)=>a+x,0))/2,xs=s.w.reduce((a,w)=>[...a,a[a.length-1]+w],[X0]);
     [0,...s.breaks].forEach((from,pi,arr)=>{
       const to=arr[pi+1]??s.rows.length,rows=s.rows.slice(from,to),bgr=[],lin=[],txt=[];let y=PAGE.h-PAGE.top;
-      const n2=v=>+v.toFixed(2),rgb=c=>[0,2,4].map(i=>n2(parseInt(c.substr(i,2),16)/255)).join(' ');
-      const hex=(s,k)=>[...s].map(c=>(FN[k].map[c]||FN[k].map['?'])[0].toString(16).padStart(4,'0')).join('');
-      const text=(r,x,y,to=txt)=>r.s&&to.push(`BT /F${fkey(r)} ${r.z} Tf ${rgb(r.c)} rg ${n2(x)} ${n2(y)} Td <${hex(r.s,fkey(r))}> Tj ET`);
       (pi?[s.rows[s.head],...rows]:rows).forEach((r,i,list)=>{
         for(const c of r.c){
           const x=xs[c.a],w=colW(s,c),h=list.slice(i,i+(c.n||1)).reduce((a,q)=>a+q.h,0),b=y-h;
-          if(c.img){bgr.push(`q ${IMGW} 0 0 ${n2(IMGH)} ${n2(X0+IMGX)} ${n2(y-IMGH)} cm /Im Do Q`);continue}
-          if(c.fill)bgr.push(`${rgb(c.fill)} rg ${n2(x)} ${n2(b)} ${n2(w)} ${n2(h)} re f`);
-          if(c.bd)lin.push(`${n2(x)} ${n2(b)} ${n2(w)} ${n2(h)} re S`);
-          if(c.top)bgr.push(`${rgb(RED)} RG 1.2 w ${n2(x)} ${n2(y)} m ${n2(x+w)} ${n2(y)} l S`);
+          if(c.img){bgr.push({img:1,x:X0+IMGX,y:y-IMGH,w:IMGW,h:IMGH});continue}
+          if(c.fill)bgr.push({fill:c.fill,x,y:b,w,h});
+          if(c.bd)lin.push({x,y:b,w,h});
+          if(c.top)bgr.push({line:RED,lw:1.2,x1:x,x2:x+w,y});
           if(c.blank)continue; // thông tin bỏ trống thì không in nhãn
           const ls=c.t?wrapCell(c,w):[[{s:numText(c.v,c.nf),z:c.z,b:c.b1,i:c.i,c:c.c||INK}]],th=ls.reduce((a,l)=>a+lineH(l),0);
           let ty=c.va==='top'?y-2.5:c.va==='bottom'?b+th+3:y-(h-th)/2;
@@ -698,15 +716,24 @@ function buildPdf(which){
             const e=l[l.length-1];e.s=e.s.trimEnd();
             const lw=l.reduce((a,q)=>a+tw(q.s,q.z,fkey(q)),0);let tx=c.al==='center'?x+(w-lw)/2:c.al==='right'?x+w-PAD-lw:x+PAD;
             const z=Math.max(...l.map(q=>q.z)),base=ty-lineH(l)/2-z*.35;
-            for(const q of l){text(q,tx,base);tx+=tw(q.s,q.z,fkey(q))}ty-=lineH(l);
+            for(const q of l){const qw=tw(q.s,q.z,fkey(q));if(q.s)txt.push({r:q,x:tx,y:base,w:qw});tx+=qw}ty-=lineH(l);
           }
         }
         y-=r.h;
       });
-      pages.push({s,text,foot:[],x1:X0,x2:xs[xs.length-1],out(){const k=s.fit;return[`q ${k.toFixed(4)} 0 0 ${k.toFixed(4)} ${n2(PAGE.w/2*(1-k))} ${n2((PAGE.h-PAGE.top)*(1-k))} cm`,...bgr,`${rgb(LINE)} RG 0.6 w`,...lin,...txt,'Q',...this.foot].join('\n')}});
+      pages.push({s,bgr,lin,txt,foot:[],x1:X0,x2:xs[xs.length-1]});
     });
   }
-  pages.forEach((p,i)=>{const o={z:8,c:MUT},b=`Trang ${i+1}/${pages.length}`;p.text({...o,s:p.s.title+(info.kh?' · '+clean(info.kh):'')},p.x1,20,p.foot);p.text({...o,s:b},p.x2-tw(b,8,'R'),20,p.foot)});
+  pages.forEach((p,i)=>{const o={z:8,c:MUT},b=`Trang ${i+1}/${pages.length}`,t=p.s.title+(info.kh?' · '+clean(info.kh):'');
+    p.foot.push({r:{...o,s:t},x:p.x1,y:20,w:tw(t,8,'R')},{r:{...o,s:b},x:p.x2-tw(b,8,'R'),y:20,w:tw(b,8,'R')})});
+  return{d,pages};
+}
+function buildPdf(which){
+  const{d,pages}=pagesOf(which),n2=v=>+v.toFixed(2),rgb=c=>[0,2,4].map(i=>n2(parseInt(c.substr(i,2),16)/255)).join(' ');
+  const hex=(s,k)=>[...s].map(c=>(FN[k].map[c]||FN[k].map['?'])[0].toString(16).padStart(4,'0')).join('');
+  const T=t=>`BT /F${fkey(t.r)} ${t.r.z} Tf ${rgb(t.r.c)} rg ${n2(t.x)} ${n2(t.y)} Td <${hex(t.r.s,fkey(t.r))}> Tj ET`;
+  const B=o=>o.img?`q ${n2(o.w)} 0 0 ${n2(o.h)} ${n2(o.x)} ${n2(o.y)} cm /Im Do Q`:o.fill?`${rgb(o.fill)} rg ${n2(o.x)} ${n2(o.y)} ${n2(o.w)} ${n2(o.h)} re f`:`${rgb(o.line)} RG ${o.lw} w ${n2(o.x1)} ${n2(o.y)} m ${n2(o.x2)} ${n2(o.y)} l S`;
+  for(const p of pages)p.out=()=>{const k=p.s.fit;return[`q ${k.toFixed(4)} 0 0 ${k.toFixed(4)} ${n2(PAGE.w/2*(1-k))} ${n2((PAGE.h-PAGE.top)*(1-k))} cm`,...p.bgr.map(B),`${rgb(LINE)} RG 0.6 w`,...p.lin.map(o=>`${n2(o.x)} ${n2(o.y)} ${n2(o.w)} ${n2(o.h)} re S`),...p.txt.map(T),'Q',...p.foot.map(T)].join('\n')};
   const en=new TextEncoder(),parts=[],off=[];let len=0;
   const put=b=>{if(typeof b==='string')b=en.encode(b);parts.push(b);len+=b.length};
   const obj=(id,dict,stream)=>{off[id]=len;put(`${id} 0 obj\n`);if(stream){if(typeof stream==='string')stream=en.encode(stream);put(dict.replace(/>>$/,`/Length ${stream.length}>>`)+'\nstream\n');put(stream);put('\nendstream')}else put(dict);put('\nendobj\n')};
@@ -745,6 +772,40 @@ $('#pm').onclick=async e=>{
   if(k==='all')done(one(['bg','bk'],'Bao gia va bang ke'));else if(k==='bg')done(one(['bg'],'Bao gia'));else if(k==='bk')done(one(['bk'],'Bang ke'));
   else{const a=one(['bg'],'Bao gia');await new Promise(r=>setTimeout(r,400));done(a,one(['bk'],'Bang ke'))}
 };
+/* ---------- Xem trước: vẽ đúng các trang sẽ xuất (cùng dàn trang với PDF; Excel cùng nội dung và chỗ ngắt trang) ---------- */
+let pvImg=null,pvKey='all';
+// Nạp phông nhúng để chữ trên màn hình rộng hẹp y như PDF; nếu không được thì dùng Arial (cùng kích thước)
+const pvFonts=(async()=>{try{for(const [k,o] of [['R',{}],['B',{weight:'bold'}],['I',{style:'italic'}]]){
+  const ttf=await new Response(new Blob([unb(FN[k].data)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+  document.fonts.add(await new FontFace('TalidaPV',ttf,o).load())}}catch(e){}})();
+function svgPage(p){
+  const H=PAGE.h,n=v=>+v.toFixed(2),out=[];
+  const draw=(k,list,lin)=>{const cx=PAGE.w/2*(1-k),cy=(PAGE.h-PAGE.top)*(1-k),X=x=>n(k*x+cx),Y=y=>n(H-(k*y+cy));
+    for(const o of list){
+      if(o.r){const r=o.r;out.push(`<text x="${X(o.x)}" y="${Y(o.y)}" font-size="${n(r.z*k)}"${r.b?' font-weight="bold"':''}${r.i&&!r.b?' font-style="italic"':''} fill="#${r.c}"${o.w>0?` textLength="${n(o.w*k)}" lengthAdjust="spacingAndGlyphs"`:''}>${X_(r.s)}</text>`)}
+      else if(o.img)out.push(`<image href="${pvImg}" x="${X(o.x)}" y="${Y(o.y+o.h)}" width="${n(o.w*k)}" height="${n(o.h*k)}"/>`);
+      else if(o.fill)out.push(`<rect x="${X(o.x)}" y="${Y(o.y+o.h)}" width="${n(o.w*k)}" height="${n(o.h*k)}" fill="#${o.fill}"/>`);
+      else if(o.line)out.push(`<line x1="${X(o.x1)}" x2="${X(o.x2)}" y1="${Y(o.y)}" y2="${Y(o.y)}" stroke="#${o.line}" stroke-width="${n(o.lw*k)}"/>`);
+      else if(lin)out.push(`<rect x="${X(o.x)}" y="${Y(o.y+o.h)}" width="${n(o.w*k)}" height="${n(o.h*k)}" fill="none" stroke="#${LINE}" stroke-width="${n(.6*k)}"/>`);
+    }};
+  const k=p.s.fit;draw(k,p.bgr);draw(k,p.lin,1);draw(k,p.txt);draw(1,p.foot);
+  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${H}" font-family="TalidaPV,'Liberation Sans',Arial,sans-serif" role="img" aria-label="${X_(p.s.title)}">${out.join('')}</svg>`;
+}
+const X_=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const PVW={all:['bg','bk'],bg:['bg'],bk:['bk']};
+async function pvShow(key){
+  pvKey=key;await pvFonts;pvImg??=URL.createObjectURL(new Blob([unb(RES.img.data)],{type:'image/jpeg'}));
+  const{pages}=pagesOf(PVW[key]);
+  $('#pvb').innerHTML=pages.map(svgPage).join('');
+  $('#pvn').textContent=`${pages.length} trang A4`;
+  document.querySelectorAll('[data-pv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pv===key));
+  $('#pvb').scrollTop=0;
+}
+$('#pvo').onclick=async()=>{if($('#pvo').disabled)return;menu(false);$('#pv').showModal();await pvShow(pvKey)};
+$('#pv').querySelector('.tabs').onclick=e=>{const k=e.target.dataset.pv;if(k)pvShow(k)};
+$('#pvc').onclick=()=>$('#pv').close();
+$('#pvx').onclick=()=>$('#xl').click();
+$('#pvp').onclick=()=>{if(!askName())return;const pre={all:'Bao gia va bang ke',bg:'Bao gia',bk:'Bang ke'}[pvKey],nm=fname(pre,'pdf');dl(buildPdf(PVW[pvKey]),nm);done(nm)};
 renderForm();render();renderPrices();
 </script>
 </body>
