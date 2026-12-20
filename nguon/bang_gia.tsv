@@ -102,7 +102,7 @@ P-168	P-168	Trần nhôm P168	Không bao gồm khung và phụ kiện	0.6	m2	440
 TAL-C110	TAL-C110	Trần nhôm C110-Shaped	Không bao gồm phụ kiện	0.6	m2	370000
 XVGT	XVGT	Thanh V góc thép sơn trắng	22x20x0.4x3000 mm	0.4	thanh	26000
 XVGN	XVGN	Thanh V góc nhôm	25x22x0.6x3000 mm	0.6	thanh	50000
-XC38	XC38	Thanh xương C38	38x10x3000x0.6 mm	0.6	chiếc	40000
+XC38	XC38	Thanh xương C38	38x10x3000x0.6 mm	0.6	thanh	40000
 MC38	MC38	Móc treo xương C38	Phụ kiện	-	chiếc	4000
 MCELL	MCELL	Móc treo Caro Cell	Phụ kiện	-	chiếc	6000
 NC38	NC38	Nối thanh xương C38	Phụ kiện	-	chiếc	4000
