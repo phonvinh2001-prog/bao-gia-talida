@@ -101,9 +101,10 @@ details summary{cursor:pointer;font-weight:600}
   <div id="plist"></div></details>
 </section>
 <section>
-  <details><summary>Định mức xương, phụ kiện (trên 1 m² vật tư chính)</summary>
-  <p class="hint">Số mặc định đang là số tạm. Nhập định mức của công ty vào ô, xóa trống để về số mặc định. Giá đã gồm khung (Lay-in có khung, T-Black, Clip-in, Cell) thì không tính thêm.
-  Thanh tính theo mét dài trên m² rồi chia chiều dài thanh, làm tròn lên; phụ kiện lẻ tính theo số lượng trên m², làm tròn lên.</p>
+  <details><summary>Định mức xương, phụ kiện theo hệ trần</summary>
+  <p class="hint">Số lượng = tổng m² của hệ × số nhân ÷ số chia, làm tròn lên (cộng dồn các sản phẩm cùng dùng một vật tư rồi mới làm tròn).
+  Vật tư đánh dấu <b>đã gồm trong giá trần</b> chỉ in ở bảng kê, không tính tiền. Dòng ghi <b>tạm</b> là chỗ công ty chưa cho định mức. Thay đổi được nhớ trên trình duyệt và lưu kèm tệp giá.</p>
+  <div class="row" style="margin:0 0 6px"><button id="nreset">Về định mức mặc định</button></div>
   <div id="nlist"></div></details>
 </section>
 </main>
@@ -132,7 +133,7 @@ const fmt=(n,d=0)=>n==null||isNaN(n)?'':n.toLocaleString('vi-VN',{maximumFractio
 /* ---------- Lưu trữ ---------- */
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('talida.'+k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('talida.'+k,JSON.stringify(v))}catch{}};
-let prices=load('prices',{}), factors=load('factors',{}), norms=load('norms',{});
+let prices=load('prices',{}), factors=load('factors',{});
 const priceOf=p=>prices[p.id]??p.price;
 const factorOf=p=>factors[p.base]??p.f;
 const factorOk=p=>p.f==null||p.ok||factors[p.base]!=null;
@@ -189,7 +190,7 @@ function findAcc(n){
   for(const [rx,p] of ACCRX)if(m=rx.exec(n))return{m,c:[p]};
   const T=[
    [/\b(?:thanh )?ty\s*-?\s*(?:ren|treo)?\b(?:\s*m\s*6\b)?/,()=>ids('TRM6')],
-   [/\b(?:con )?tan\b/,()=>ids('TÁN')],[/\bbass?\b(?:\s*(?:2|hai) lo\b)?|\bbat\b(?:\s*(?:2|hai) lo\b)?/,()=>ids('BASS')],
+   [/\b(?:con )?tan\b/,()=>ids('TÁN')],[/\b(?:con )?tac\s*-?\s*ke\b/,()=>ids('TACKE')],[/\bbass?\b(?:\s*(?:2|hai) lo\b)?|\bbat\b(?:\s*(?:2|hai) lo\b)?/,()=>ids('BASS')],
    [/\b(?:thanh |nep )?v\s*-?\s*(?:goc|vien|nhom|thep|tuong)\b(?:\s*(?:bang )?(nhom|thep))?/,(m)=>/nhom/.test(m[0])?ids('XVGN'):/thep/.test(m[0])?ids('XVGT'):ids('XVGN','XVGT')],
    [/\bxuong\s*(?:ca )?c\s*-?\s*38\b|\bc38\b/,()=>/moc/.test(n)?ids('MC38'):/noi/.test(n)?ids('NC38'):ids('XC38')],
    [/\bxuong\s*tam giac\b/,()=>/moc/.test(n)?ids('MXTG'):/noi/.test(n)?ids('NXTG'):ids('XTG')],
@@ -349,7 +350,8 @@ function calc(l){
     const s=l.sc??surcharge(p,l.color);r.s=s;
     if(l.auto&&l.how)r.warn.push('Tự tính theo định mức: '+l.how);
     if(l.norm&&l.norm.qty!==l.qty)r.warn.push(`Theo định mức cần khoảng ${fmt(l.norm.qty)} ${p.unit} (${l.norm.how})`);
-    if(l.price!=null)r.u=l.price;
+    if(l.incl){r.u=0;r.warn.push('Đã gồm trong giá trần: chỉ in ở bảng kê, không tính tiền')}
+    else if(l.price!=null)r.u=l.price;
     else if(r.list==null)r.err.push('Chưa có trong bảng giá, nhập đơn giá (công cụ sẽ nhớ)');
     else if(s==null)r.err.push(p.sc?`Chưa rõ phụ thu màu “${l.color}”, nhập % ở cột Màu (nhập 0 nếu không phụ thu)`:`Catalogue không nêu phụ thu màu cho mã này, nhập % ở cột Màu (nhập 0 nếu không phụ thu)`);
     else r.u=round0(r.list*(1+s/100)*(1-(l.ck??(+info.ck||0))/100));
@@ -358,52 +360,60 @@ function calc(l){
   return r;
 }
 
-/* ---------- Định mức xương, phụ kiện trên 1 m² vật tư chính ----------
-   Số mặc định là số tạm, sửa ở mục "Định mức" trong trang (được nhớ trên trình duyệt, lưu kèm tệp giá). */
-const NORM_G={TRAN:'Trần dạng thanh (C, U, G, S, B, V-screen)',LS:'Trần Lay-in T-Shaped loại chỉ tấm',LAM:'Lam chắn nắng'};
-// [nhóm, mã phụ kiện ('FR' = xương đi kèm của từng sản phẩm), 'm' = mét dài/m² (quy ra thanh theo chiều dài thanh) hoặc 'sl' = số lượng/m², định mức]
-const NORM_D=[['TRAN','FR','m',1],['TRAN','TRM6','m',1],['TRAN','TÁN','sl',2],['TRAN','BASS','sl',1],
-  ['LS','T3660','m',.84],['LS','T1220','m',1.67],['LS','T610','m',.84],['LS','TRM6','m',.7],['LS','TÁN','sl',1.4],['LS','BASS','sl',.7],
-  ['LAM','FR','m',1]];
-const NORM_HINT={TRM6:'= số điểm treo/m² × chiều dài thả ty (m)',FR:'khoảng cách xương 1 m thì 1 m/m²'};
-const normKey=(g,item)=>g+'|'+item,normRate=(g,item,d)=>norms[normKey(g,item)]??d;
-function normGroup(p){ // nhóm định mức; null khi giá đã gồm khung hoặc chưa có định mức
-  if(!p||!p.main||/-K$/.test(p.id)||/^TAL-(LB|CP|CEL)/.test(p.base))return null;
-  if(/-T$/.test(p.id))return'LS';
-  if(/^(TAL-)?SL-/.test(p.base))return p.fr.length?'LAM':null;
-  return p.fr.length?'TRAN':null;
-}
+/* ---------- Định mức xương, phụ kiện theo hệ trần ----------
+   Mỗi dòng: [mã vật tư ('FR' = xương đi kèm của từng loại), a, b, đã gồm trong giá trần] → SL = làm tròn lên(tổng m² × a ÷ b).
+   Theo bảng định mức công ty gửi 20/12/2026; dòng nào công ty chưa cho thì ghi là tạm (NORM_TEMP). Sửa được trong trang. */
+const NORM_G=[
+  ['LS_T','Lay-in T-Shaped, chỉ tấm',p=>/^TAL-LS/.test(p.base)&&/-T$/.test(p.id)],
+  ['LS_K','Lay-in T-Shaped, có khung',p=>/^TAL-LS/.test(p.base)&&/-K$/.test(p.id)],
+  ['LB','Lay-in T-Black',p=>/^TAL-LB/.test(p.base)],['CP','Clip-in',p=>/^TAL-CP/.test(p.base)],['CEL','Caro Cell',p=>/^TAL-CEL/.test(p.base)],
+  ['C','C-shaped (C100, C150, C200)',p=>p.fr[0]==='TAL-XC'],['C85','C85-shaped',p=>p.fr[0]==='TAL-XC85'],['C110','C110-shaped',p=>p.fr[0]==='TAL-XC110'],
+  ['G','G-shaped',p=>p.fr[0]==='TAL-G'],['S','S-shaped (S200, S300)',p=>p.fr[0]==='TAL-S'],['B','Multi B-shaped',p=>p.fr[0]==='TAL-MB'],
+  ['U','U-shaped',p=>/^TAL-XU/.test(p.fr[0]||'')],['V','V-screen',p=>p.fr[0]==='XVS'],
+  ['L85C','Lam chắn nắng 85C',p=>p.fr[0]==='TAL-L85C'],['L85R','Lam chắn nắng 85R',p=>p.fr[0]==='TAL-L85R'],['L132','Lam chắn nắng 132Z',p=>/132Z/.test(p.id)]];
+const HANG=[['TACKE',1,1],['TRM6',1,3],['TÁN',3,1]];
+const NORM_DEF={
+  LS_T:[['T3660',1,5],['T1220',1.35,1],['T610',1.12,1],...HANG],LS_K:[['T3660',1,5,1],['T1220',1.35,1,1],['T610',1.12,1,1],...HANG],
+  LB:[['XTB3000',1.62,3,1],['XTB600',1.62,.6,1],['MTB',2,1,1],['NTB',.5,1,1],...HANG],CP:[['XTG',1.8,3,1],['MXTG',2,1,1],['NXTG',.4,1,1],...HANG],
+  CEL:[['MCELL',1.5,1,1],...HANG],C:[['TAL-XC',1.2,3],...HANG],C85:[['TAL-XC85',1.2,3],...HANG],C110:[['TAL-XC110',1.2,3],...HANG],
+  G:[['TAL-G',1.2,3],...HANG],S:[['TAL-S',1.2,3],...HANG],B:[['TAL-MB',1.2,3],['TMB',1.2,3],...HANG],U:[['FR',1,3],...HANG],V:[['XVS',1.2,3],...HANG],
+  L85C:[['TAL-L85C',1.2,2]],L85R:[['TAL-L85R',1.2,2]],L132:[['TAL-MT132',5,1]]};
+// Công ty chưa cho định mức: xương C110 và G (lấy như C-shaped), móc Cell (theo mô tả giá "gồm 1.5 móc treo"), ty ren (1 m mỗi m²)
+const NORM_TEMP=new Set(['C110|TAL-XC110','G|TAL-G','CEL|MCELL','*|TRM6']);
+const isTemp=(g,id)=>NORM_TEMP.has(g+'|'+id)||NORM_TEMP.has('*|'+id);
+let normCfg=load('norm2',{});
+const rulesOf=g=>normCfg[g]??NORM_DEF[g]??[];
+const normGroup=p=>p&&p.main?NORM_G.find(([,,f])=>f(p))?.[0]??null:null;
 function normNeed(){
   const need=new Map();
   for(const l of lines){
     const p=byId[l.id],g=normGroup(p);if(!g)continue;const a=calc(l).a;if(!(a>0))continue;
-    for(const [gg,item,kind,d] of NORM_D){
-      if(gg!==g)continue;const rate=normRate(g,item,d),id=item==='FR'?p.fr[0]:item;if(!(rate>0)||!byId[id])continue;
-      const o=need.get(id)||{m2:0,amt:0,kind,rates:new Set()};o.m2+=a;o.amt+=a*rate;o.rates.add(rate);need.set(id,o);
+    for(const [item,ka,kb,incl] of rulesOf(g)){
+      const id=item==='FR'?p.fr[0]:item;if(!byId[id]||!(ka>0)||!(kb>0))continue;
+      const key=id+(incl?'|incl':''),o=need.get(key)||{id,incl:!!incl,m2:0,amt:0,f:new Set()};
+      o.m2+=a;o.amt+=a*ka/kb;o.f.add(`${fmt(ka,3)}${kb!==1?' ÷ '+fmt(kb,3):''}`);need.set(key,o);
     }
   }
-  for(const [id,o] of need){
-    const x=byId[id],bar=o.kind==='m'&&x.len,rt=o.rates.size===1?fmt([...o.rates][0],3):'theo định mức từng loại';
-    o.qty=Math.ceil((bar?o.amt/x.len:o.amt)-1e-9);
-    o.how=bar?`${fmt(o.m2,2)} m² × ${rt} m/m² ÷ ${fmt(x.len,2)} m = ${fmt(o.qty)} ${x.unit}`:`${fmt(o.m2,2)} m² × ${rt} ${x.unit}/m² = ${fmt(o.qty)} ${x.unit}`;
-  }
+  for(const o of need.values()){const x=byId[o.id];o.qty=Math.ceil(o.amt-1e-9);
+    o.how=o.f.size===1?`${fmt(o.m2,2)} m² × ${[...o.f][0]} = ${fmt(o.qty)} ${x.unit}`:`tổng theo định mức từng hệ = ${fmt(o.qty)} ${x.unit}`}
   return need;
 }
 // Cập nhật dòng tự tính; add = thêm dòng còn thiếu. Dòng người dùng tự nhập thì không đổi, chỉ ghi số theo định mức để so.
+let autoSkip=new Set(); // dòng tự tính người dùng đã xóa: không tự thêm lại
 function syncAcc(add){
-  const need=normNeed(),n=lines.length;
+  const need=normNeed(),n=lines.length,key=l=>l.id+(l.incl?'|incl':'');
   for(const l of lines)l.norm=null;
-  lines=lines.filter(l=>!l.auto||need.has(l.id));
-  const isFr=id=>PRODUCTS.some(p=>p.fr?.includes(id)); // xương đứng trước ty, tán, bass
-  for(const [id,o] of [...need].sort((x,y)=>isFr(y[0])-isFr(x[0]))){
-    const own=lines.find(l=>l.id===id&&!l.auto),au=lines.find(l=>l.id===id&&l.auto);
+  lines=lines.filter(l=>!l.auto||need.has(key(l)));
+  const isFr=id=>PRODUCTS.some(p=>p.fr?.includes(id)); // tính tiền trước, đã gồm trong giá sau; xương trước tắc kê, ty, tán
+  for(const o of [...need.values()].sort((x,y)=>x.incl-y.incl||isFr(y.id)-isFr(x.id))){
+    const own=!o.incl&&lines.find(l=>l.id===o.id&&!l.auto&&!l.incl),au=lines.find(l=>l.auto&&key(l)===(o.id+(o.incl?'|incl':'')));
     if(own)own.norm=o;
     else if(au){au.qty=o.qty;au.how=o.how}
-    else if(add){const l=newLine({acc:true,auto:true,cands:[byId[id]],id,qty:o.qty,color:'TC',how:o.how});settle(l);lines.push(l)}
+    else if(add&&!autoSkip.has(o.id+(o.incl?'|incl':''))){const l=newLine({acc:true,auto:true,incl:o.incl,cands:[byId[o.id]],id:o.id,qty:o.qty,color:'TC',how:o.how});settle(l);lines.push(l)}
   }
   return lines.length!==n;
 }
-const autoOn=()=>$('#autoacc').checked;
+const autoOn=()=>$('#autoacc')?.checked;
 
 /* ---------- Giao diện ---------- */
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -448,7 +458,7 @@ function totals(){
   return{rs,sum,m2,err,vat:round0(sum*info.vat/100)};
 }
 function refresh(){
-  if(syncAcc(false))return render();
+  if(syncAcc(autoOn()))return render();
   const t=totals();
   t.rs.forEach((r,i)=>{
     const l=lines[i],o=k=>$(`[data-o="${k}"][data-i="${i}"]`),inp=k=>$(`input[data-i="${i}"][data-k="${k}"]`);
@@ -482,7 +492,7 @@ $('#tb').addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.del!=null){lines.splice(+d.del,1);render()}
+  if(d.del!=null){const l=lines[+d.del];if(l.auto)autoSkip.add(l.id+(l.incl?'|incl':''));lines.splice(+d.del,1);render()}
   if(d.fok!=null){const p=byId[lines[d.fok].id];factors[p.base]=factorOf(p);save('factors',factors);refresh();renderPrices()}
   if(d.fed!=null){const p=byId[lines[d.fed].id],v=prompt(`${p.short}: 1 m dài tính bao nhiêu m²?`,String(factorOf(p)).replace('.',','));
     if(v!=null){const x=pnum(v.trim(),1);if(x>0&&x<3){factors[p.base]=x;save('factors',factors);refresh();renderPrices()}else alert('Hệ số phải là số lớn hơn 0, ví dụ 0,1')}}
@@ -490,7 +500,7 @@ document.addEventListener('click',e=>{
 });
 function go(){
   const r=parseRequest($('#req').value);lines=r.lines;unk=r.unk;
-  for(const k in r.info)info[k]=r.info[k];if(autoOn())syncAcc(true);renderForm();render();
+  for(const k in r.info)info[k]=r.info[k];autoSkip.clear();if(autoOn())syncAcc(true);renderForm();render();
 }
 $('#go').onclick=()=>{if(lines.length&&lines.some(l=>l.touched)&&!confirm('Lập lại sẽ thay các dòng đang có. Tiếp tục?'))return;go()};
 $('#tb').addEventListener('change',e=>{const l=lines[e.target.dataset.i];if(l)l.touched=true});
@@ -508,19 +518,30 @@ function renderPrices(){
 }
 $('#pq').addEventListener('input',renderPrices);
 function renderNorms(){
-  const nm=(g,item)=>item==='FR'?'Xương đi kèm từng sản phẩm'+(g==='TRAN'?' (TAL-XC, TAL-XU30, TAL-MB...)':''):`${item} · ${byId[item]?.name||''}${byId[item]?.len?`, dài ${fmt(byId[item].len,2)} m`:''}`;
-  $('#nlist').innerHTML='<table><tr><th>Nhóm</th><th>Phụ kiện</th><th>Đơn vị định mức</th><th class="num">Mặc định</th><th class="num">Đang dùng</th><th>Ghi chú</th></tr>'+NORM_D.map(([g,item,kind,d])=>
-    `<tr><td>${esc(NORM_G[g])}</td><td>${esc(nm(g,item))}</td><td>${kind==='m'?'m dài / m²':`${esc(byId[item]?.unit||'')} / m²`}</td><td class="num">${fmt(d,3)}</td><td class="num"><input type="number" min="0" step="any" style="width:100px;text-align:right" data-nk="${esc(normKey(g,item))}" aria-label="Định mức ${esc(nm(g,item))}, ${esc(NORM_G[g])}" value="${norms[normKey(g,item)]??''}" placeholder="${d}"></td><td class="hint">${esc(NORM_HINT[item]||'')}</td></tr>`).join('')+'</table>';
+  const opt=(g,v)=>`${g==='U'?`<option value="FR" ${v==='FR'?'selected':''}>Xương U đi kèm (theo loại U)</option>`:''}${ACC.map(p=>`<option value="${esc(p.id)}" ${p.id===v?'selected':''}>${esc(p.id)} · ${esc(p.name)}</option>`).join('')}`;
+  const n=(g,i,j,v,lab)=>`<input type="number" min="0" step="any" style="width:76px;text-align:right" data-ng="${g}" data-ni="${i}" data-nj="${j}" aria-label="${lab}" value="${v}">`;
+  $('#nlist').innerHTML='<table><tr><th>Vật tư</th><th>Công thức số lượng</th><th>Đã gồm trong giá trần</th><th></th></tr>'+NORM_G.map(([g,name])=>
+    `<tr><th colspan="4" style="padding-top:14px;color:var(--ink)">${esc(name)}${normCfg[g]?' <span class="hint">(đã sửa)</span>':''} <button data-nadd="${g}" style="margin-left:8px;padding:2px 10px">+ Thêm vật tư</button></th></tr>`+
+    rulesOf(g).map(([item,ka,kb,incl],i)=>`<tr><td><select style="max-width:380px" data-ng="${g}" data-ni="${i}" data-nj="0" aria-label="Vật tư, ${esc(name)}">${opt(g,item)}</select></td>
+      <td style="white-space:nowrap">SL = m² × ${n(g,i,1,ka,'Nhân với')} ÷ ${n(g,i,2,kb,'Chia cho')}${isTemp(g,item)?' <span class="iss" style="display:inline-block;margin:0 0 0 6px">tạm</span>':''}</td>
+      <td><input type="checkbox" style="width:auto" data-ng="${g}" data-ni="${i}" data-nj="3" aria-label="Đã gồm trong giá trần" ${incl?'checked':''}></td>
+      <td><button class="x" data-ndel="${g}|${i}" aria-label="Bỏ dòng này">✕</button></td></tr>`).join('')).join('')+'</table>';
 }
-$('#nlist').addEventListener('change',e=>{const k=e.target.dataset.nk,v=e.target.value;if(!k)return;if(v===''||!(+v>=0))delete norms[k];else norms[k]=+v;save('norms',norms);refresh()});
+const normEdit=(g,f)=>{const r=rulesOf(g).map(x=>[...x]);f(r);normCfg[g]=r;save('norm2',normCfg);renderNorms();refresh()};
+$('#nlist').addEventListener('change',e=>{const d=e.target.dataset;if(!d.ng)return;const j=+d.nj;
+  normEdit(d.ng,r=>{const x=r[+d.ni];x[j]=j===0?e.target.value:j===3?(e.target.checked?1:0):Math.max(0,+e.target.value||0)})});
+$('#nlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.nadd)normEdit(b.dataset.nadd,r=>r.push([ACC[0].id,1,1]));
+  if(b.dataset.ndel){const [g,i]=b.dataset.ndel.split('|');normEdit(g,r=>r.splice(+i,1))}});
+$('#nreset').onclick=()=>{if(!confirm('Đưa toàn bộ định mức về mặc định?'))return;normCfg={};save('norm2',normCfg);renderNorms();refresh()};
 $('#autoacc').checked=load('autoacc',true);$('#autoacc').onchange=e=>save('autoacc',e.target.checked);
-$('#recalc').onclick=()=>{syncAcc(true);render()};
+$('#recalc').onclick=()=>{autoSkip.clear();syncAcc(true);render()};
 $('#plist').addEventListener('change',e=>{const d=e.target.dataset,v=e.target.value,o=d.pp?prices:factors,k=d.pp||d.pf;if(v===''||!(+v>=0)||(d.pf&&!(+v>0)))delete o[k];else o[k]=+v;save('prices',prices);save('factors',factors);refresh()});
-$('#exp').onclick=()=>dl(new Blob([JSON.stringify({prices,factors,norms},null,1)],{type:'application/json'}),'gia-talida.json');
+$('#exp').onclick=()=>dl(new Blob([JSON.stringify({prices,factors,norm2:normCfg},null,1)],{type:'application/json'}),'gia-talida.json');
 $('#imp').onclick=()=>$('#impf').click();
 $('#impf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());
   const ok=x=>Object.fromEntries(Object.entries(x||{}).filter(([,v])=>typeof v==='number'&&v>=0));
-  if(!o.prices&&!o.factors)throw 0;prices=ok(o.prices);factors=ok(o.factors);norms=ok(o.norms);save('prices',prices);save('factors',factors);save('norms',norms);renderPrices();renderNorms();refresh()}catch{alert('Tệp này không phải tệp giá đã lưu từ công cụ.')}};
+  if(!o.prices&&!o.factors)throw 0;prices=ok(o.prices);factors=ok(o.factors);if(o.norm2&&typeof o.norm2==='object'){normCfg=o.norm2;save('norm2',normCfg)}save('prices',prices);save('factors',factors);renderPrices();renderNorms();refresh()}catch{alert('Tệp này không phải tệp giá đã lưu từ công cụ.')}};
 
 /* ---------- Dựng nội dung báo giá và bảng kê (dùng chung cho Excel và PDF) ----------
    Mỗi bảng = {name,title,w:[bề rộng cột, pt],rows,head:số thứ tự dòng đề mục,breaks}.
@@ -602,8 +623,8 @@ function buildDocs(){
   const t=totals(),items=lines.map((l,i)=>({l,r:t.rs[i],p:byId[l.id]})),vt=String(info.vat).replace('.',','),[y,mo,da]=info.ngay.split('-');
   const uName=it=>it.l.custom?cap(it.l.unit):it.p.main?({thanh:'Thanh',tam:'Tấm',m2:'m²'}[it.l.unit]):cap(it.p.unit);
   const sec=it=>it.l.custom?2:it.p.main?0:1,groups=new Map();
-  items.forEach((it,i)=>{const k=it.l.custom?'c'+i:[it.l.id,norm(colorOf(it.l)).trim(),it.r.u].join('|');if(!groups.has(k))groups.set(k,{its:[],s:sec(it)});groups.get(k).its.push(it)});
-  const G=[...groups.values()].sort((a,b)=>a.s-b.s); // cùng số thứ tự ở cả hai bảng
+  items.forEach((it,i)=>{const k=it.l.custom?'c'+i:[it.l.id,norm(colorOf(it.l)).trim(),it.r.u,it.l.incl?1:0].join('|');if(!groups.has(k))groups.set(k,{its:[],s:sec(it)});groups.get(k).its.push(it)});
+  const G=[...groups.values()].sort((a,b)=>a.s-b.s||!!a.its[0].l.incl-!!b.its[0].l.incl); // cùng số thứ tự ở cả hai bảng; vật tư đã gồm trong giá xếp cuối
   G.forEach((g,i)=>g.no=i+1);
   const bar={k:'top',h:74,c:[{a:0,b:8,img:1,t:['']}]};
   const title=(s,sub)=>[{k:'top',h:27,c:[{a:0,b:s,t:[sub.t],z:20,bold:1,al:'center'}]},{k:'top',h:16,c:[{a:0,b:s,t:[sub.d],i:1,z:9.5,c:MUT,al:'center'}]}];
@@ -633,7 +654,7 @@ function buildDocs(){
           row.c.push({a:4,t:[uName(it)],z:8.5,al:'center',bd:1},{a:5,v:l.qty,nf:l.qty%1||(main&&l.unit==='m2')?'m2':'int',al:'right',bd:1},
             l.len&&(!main||th)?{a:6,v:l.len,nf:'len',al:'right',bd:1}:{a:6,t:[''],bd:1},
             main&&l.unit!=='m2'?{a:7,v:it.r.f,nf:'fac',al:'right',c:MUT,bd:1}:{a:7,t:[''],bd:1},
-            main?{a:8,v:it.r.a,nf:'m2',al:'right',bold:1,bd:1,f:()=>th?`F${row.n}*G${row.n}*H${row.n}`:l.unit==='tam'?`F${row.n}*H${row.n}`:`F${row.n}`}:{a:8,t:[''],bd:1},{a:9,t:[''],bd:1});
+            main?{a:8,v:it.r.a,nf:'m2',al:'right',bold:1,bd:1,f:()=>th?`F${row.n}*G${row.n}*H${row.n}`:l.unit==='tam'?`F${row.n}*H${row.n}`:`F${row.n}`}:{a:8,t:[''],bd:1},{a:9,t:[l.incl?'Đã gồm trong giá trần':''],z:7.5,i:1,c:MUT,al:'center',bd:1});
           bk.rows.push(row);refs.push(row);
         });
       }
@@ -659,7 +680,7 @@ function buildDocs(){
   sign(bk,k,[[0,1,'BÊN MUA'],[2,2,'NHÂN VIÊN KINH DOANH'],[3,5,'NGƯỜI LẬP'],[6,9,'BÊN BÁN']]);
 
   /* ---- Báo giá ---- */
-  const bg={name:'BÁO GIÁ',title:'BÁO GIÁ VẬT TƯ',w:[24,54,146,53,35,40,48,66,64]},S2=present(G),M=8;
+  const bg={name:'BÁO GIÁ',title:'BÁO GIÁ VẬT TƯ',w:[24,54,146,53,35,40,48,66,64]},S2=present(G.filter(g=>!g.its[0].l.incl)),M=8;
   bg.rows=[{...bar,c:[{a:0,b:M,img:1,t:['']}]},...title(M,{t:bg.title,d:`Ngày ${da} tháng ${mo} năm ${y}`}),
     ...infoRows([['Kính gửi',info.kh,1],['Địa chỉ',info.dc],['Người nhận',info.nn],['Dự án',info.da,1]],[['Nơi gửi',COMPANY.name,1],['MST',COMPANY.mst],['Địa chỉ',COMPANY.dc],['Liên hệ',COMPANY.tel]],M),
     {k:'top',h:19,c:[{a:0,b:M,t:['Cảm ơn Quý khách đã quan tâm đến sản phẩm của TALIDA. Chúng tôi xin gửi bảng báo giá như sau:'],i:1,z:9}]}];
